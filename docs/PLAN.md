@@ -8,8 +8,8 @@ on its own branch, opened as a pull request with `gh pr create`, and merged with
 |---|---|---|---|
 | 0 | `main` | Repo layout, plan, CI workflows, security rules | Done |
 | 1 | `phase-1-etl` | Statement import pipeline (Capitec CSV + PDF), dedup, import history, upload API | Done |
-| 2 | `phase-2-analytics` | Financial intelligence engine (deterministic numbers) and rule-based categories | Next |
-| 3 | `phase-3-ml` | Machine learning service: classifier, anomalies, clusters, recurring, forecasts | Planned |
+| 2 | `phase-2-analytics` | Financial intelligence engine (deterministic numbers) and rule-based categories | Done |
+| 3 | `phase-3-ml` | Machine learning service: classifier, anomalies, clusters, recurring, forecasts | Next |
 | 4 | `phase-4-security` | Supabase auth and RLS live, migrations, audit trail, export and account deletion | Planned |
 | 5 | `phase-5-frontend` | React observatory: dashboard, six observatories, transaction explorer | Planned |
 | 6 | `phase-6-analyst` | Claude conversational analyst with tool calling and conversation memory | Planned |
@@ -32,7 +32,7 @@ on its own branch, opened as a pull request with `gh pr create`, and merged with
 Done when: importing all statements twice gives the same database, and the sum of all
 transactions equals the latest closing balance. Both were verified on a real six-year statement history.
 
-## Phase 2: Financial intelligence engine
+## Phase 2: Financial intelligence engine (done, see ANALYTICS.md)
 
 All numbers come from deterministic Python, never from an LLM.
 

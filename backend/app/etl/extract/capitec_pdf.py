@@ -104,6 +104,37 @@ def _find_header(words: list[dict]) -> tuple[_Columns, float] | None:
     return None
 
 
+def _split_at(words: list[dict], boundary: float) -> list[dict]:
+    """Split words that run across a column edge.
+
+    A long description can touch the category column with no gap, so the PDF
+    yields one word like '(Card 1234)Investments'. Using the character
+    positions, we cut such a word into the part left of the edge and the part right of it.
+    """
+    out: list[dict] = []
+    for w in words:
+        chars = w.get("chars") or []
+        if not chars or not (w["x0"] < boundary < w["x1"]):
+            out.append(w)
+            continue
+        left = [c for c in chars if c["x0"] < boundary]
+        right = [c for c in chars if c["x0"] >= boundary]
+        if not left or not right:
+            out.append(w)
+            continue
+        for part in (left, right):
+            out.append(
+                {
+                    **w,
+                    "text": "".join(c["text"] for c in part),
+                    "x0": part[0]["x0"],
+                    "x1": part[-1]["x1"],
+                    "chars": part,
+                }
+            )
+    return out
+
+
 def _group_lines(words: list[dict], tolerance: float = 2.5) -> list[list[dict]]:
     lines: list[list[dict]] = []
     for w in sorted(words, key=lambda w: (w["top"], w["x0"])):
@@ -143,11 +174,12 @@ def _parse_rows(pdf: pdfplumber.PDF, warnings: list[str]) -> list[_Row]:
     for page_no, page in enumerate(pdf.pages, start=1):
         if done:
             break
-        words = page.extract_words(keep_blank_chars=False, use_text_flow=False)
+        words = page.extract_words(keep_blank_chars=False, use_text_flow=False, return_chars=True)
         header = _find_header(words)
         if header is None:
             continue
         cols, header_bottom = header
+        words = _split_at(words, cols.cat_x0 - 3)
         current: _Row | None = None
         for line in _group_lines([w for w in words if w["top"] > header_bottom]):
             text = " ".join(w["text"] for w in line)

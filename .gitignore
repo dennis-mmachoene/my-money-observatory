@@ -36,3 +36,6 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Personal category rules (payee names, local shops)
+backend/local_rules.json
