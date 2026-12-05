@@ -1,0 +1,92 @@
+# My Money Observatory: build plan
+
+Each phase ends with working code, tests, docs and green CI. Each phase is built
+on its own branch, opened as a pull request with `gh pr create`, and merged with
+`gh pr merge` once CI passes.
+
+| Phase | Branch | What it delivers | Status |
+|---|---|---|---|
+| 0 | `main` | Repo layout, plan, CI workflows, security rules | Done |
+| 1 | `phase-1-etl` | Statement import pipeline (Capitec CSV + PDF), dedup, import history, upload API | Done |
+| 2 | `phase-2-analytics` | Financial intelligence engine (deterministic numbers) and rule-based categories | Next |
+| 3 | `phase-3-ml` | Machine learning service: classifier, anomalies, clusters, recurring, forecasts | Planned |
+| 4 | `phase-4-security` | Supabase auth and RLS live, migrations, audit trail, export and account deletion | Planned |
+| 5 | `phase-5-frontend` | React observatory: dashboard, six observatories, transaction explorer | Planned |
+| 6 | `phase-6-analyst` | Claude conversational analyst with tool calling and conversation memory | Planned |
+| 7 | `phase-7-production` | Deployment (no Docker), monitoring, backups, release checklist | Planned |
+
+## Phase 1: ETL pipeline (done)
+
+- Extract: Capitec CSV and text PDF. Scanned PDFs are detected and refused with a clear message (OCR comes later).
+- Transform: integer cents, standard dates, cleaned descriptions, merchant names, transaction types
+  (card, debit order, ATM, cash send, PayShap, EFT, prepaid, fee, interest, refund, own transfer).
+- Own-account transfers: marked only on strong evidence (bank transfer category, savings pockets).
+  Payments that mention your first name are flagged for review, never assumed.
+- Load: fingerprint per transaction, unique constraint, one database transaction per import,
+  lineage of which files contained each row, possible duplicates recorded separately, nothing deleted.
+- Enrichment: a CSV row fills in detail (exact time, original description, bank category) for the
+  same row first seen in a PDF.
+- Integrity checks: daily running-balance reconciliation, PDF opening and closing balances,
+  Capitec's 2,000-row export cap, pending transactions left out.
+
+Done when: importing all statements twice gives the same database, and the sum of all
+transactions equals the latest closing balance. Both were verified on a real six-year statement history.
+
+## Phase 2: Financial intelligence engine
+
+All numbers come from deterministic Python, never from an LLM.
+
+- Category taxonomy (own, stable) mapped from Capitec categories plus merchant rules, with
+  `category_source` = rule, model or user. User corrections always win.
+- Income: monthly totals, sources, salary versus other income (only when evidence supports it),
+  consistency (coefficient of variation), changes over time.
+- Expenses: monthly totals, essential versus discretionary, by category and merchant, daily average,
+  month-on-month change, internal transfers excluded.
+- Behaviour signals with evidence: frequent small purchases, takeaway share of food, subscriptions,
+  repeated ATM withdrawals and their fees, spending right after payday, month-end spending, avoidable fees,
+  lifestyle inflation (spend growth versus income growth).
+- Health: income-to-expense ratio, surplus or deficit, fixed and discretionary ratios, estimated
+  savings rate (clearly labelled as an estimate, separate from money actually moved to savings).
+- The "behaviour timeline": per category, what changed between two periods and which merchants drove it.
+- API endpoints for each metric, every response carrying a plain-English explanation and the data behind it.
+
+## Phase 3: Machine learning service
+
+- Transaction classifier: TF-IDF on normalised descriptions plus amount and type features, logistic
+  regression. Trained on bank categories and user corrections. Not trained below a minimum of labelled
+  rows per class; below that, rules only. Every prediction stores its confidence; low confidence means review.
+- Anomaly detection: Isolation Forest on amount, merchant rarity, time of day and category, plus simple
+  robust z-scores for small data. Statistical flags and ML flags are labelled separately.
+- Behaviour clustering: K-Means on monthly spending profiles; the number of clusters chosen by silhouette
+  score, with a minimum of 12 months of data.
+- Recurring payments: grouping by merchant and amount band, interval regularity, next expected date.
+- Forecasting: exponential smoothing (statsmodels) on monthly spend per category with prediction intervals;
+  a seasonal-naive baseline is always reported, and the model is only shown when it beats the baseline.
+- Model registry table: version, training size, metrics, trained_at. Retraining after corrections.
+
+## Phase 4: Security and Supabase
+
+- Supabase Auth on the frontend; the API verifies the access token on every request (already in place).
+- Schema applied through migrations; row level security on every table (`backend/migrations/001_initial.sql`).
+- Audit trail for every user edit; data export (CSV and JSON); full account deletion.
+- Rate limiting on upload and chat endpoints; security headers; dependency and secret scanning in CI.
+
+## Phase 5: Frontend observatory
+
+React, TypeScript, Vite, Tailwind, Recharts, Lucide. Mobile first with its own bottom navigation.
+Overview, Spending, Behaviour, Timeline, Anomalies and Forecast observatories, the transaction explorer
+(search, filters, category correction, transfer marking, notes, flags, audit history) and the upload screen.
+Every chart answers a stated question and carries a plain-English explanation and tooltip.
+
+## Phase 6: Conversational analyst
+
+Claude API on the server only. Claude gets tools (for example `get_monthly_summary`,
+`compare_periods`, `find_transactions`, `run_what_if`, `get_forecast`) that call the analytics service
+for the signed-in user only. Responses are structured (text, metrics, chart specs, tables, transaction
+references) so the frontend can render them. A separate memory service stores sessions, messages,
+confirmed goals and past findings. No raw statements, account numbers or full histories are sent to Claude.
+
+## Phase 7: Production
+
+Deployment without Docker (managed Python host or a VM with systemd, static frontend host, Supabase),
+health checks, structured logs, error tracking, database backups and a release checklist.

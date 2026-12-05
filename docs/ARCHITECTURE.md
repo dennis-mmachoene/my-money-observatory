@@ -1,0 +1,49 @@
+# Architecture
+
+```mermaid
+flowchart LR
+  UI[React frontend<br/>Vite, Tailwind, Recharts] -->|Supabase JWT| API[FastAPI backend]
+  UI -->|sign in| AUTH[Supabase Auth]
+  API --> ETL[ETL pipeline<br/>extract, validate, transform, load]
+  API --> AN[Analytics engine<br/>deterministic metrics]
+  API --> ML[ML service<br/>classifier, anomalies, forecasts]
+  API --> AI[AI analyst<br/>Claude tool calling]
+  AI -->|tools| AN
+  AI -->|tools| ML
+  AI --> MEM[Conversation memory]
+  ETL --> DB[(Supabase Postgres)]
+  AN --> DB
+  ML --> DB
+  MEM --> DB
+```
+
+| Module | Folder | Phase |
+|---|---|---|
+| ETL: extractors | `backend/app/etl/extract/` | 1 |
+| ETL: cleaning, fingerprints, checks | `backend/app/etl/transform/` | 1 |
+| ETL: loader and import service | `backend/app/etl/load.py`, `service.py` | 1 |
+| API and auth | `backend/app/api/`, `backend/app/main.py` | 1 |
+| Database models | `backend/app/models.py` | 1 |
+| Analytics engine | `backend/app/analytics/` | 2 |
+| ML service | `backend/app/ml/` | 3 |
+| AI analyst and memory | `backend/app/ai/` | 6 |
+| Frontend | `frontend/` | 5 |
+
+## Rules that hold everywhere
+
+- Money is integer cents. Never floats.
+- Every row of user data carries `user_id`, and every query filters on it.
+- Numbers shown to the user come from deterministic code. ML outputs carry a confidence and are labelled
+  as estimates. LLM text only explains numbers it was given by tools.
+- History is append-only: imports never delete transactions; user edits are recorded in `audit_log`.
+
+## Tables (Phase 1)
+
+| Table | Purpose |
+|---|---|
+| `accounts` | One per bank account; masked number and hash only |
+| `imports` | Every upload, its counts, warnings and status |
+| `transactions` | One row per real money movement; unique per user and fingerprint |
+| `transaction_sources` | Which imports contained each transaction (lineage) |
+| `possible_duplicates` | Look-alike rows for the user to confirm or dismiss |
+| `audit_log` | Append-only record of user edits |
