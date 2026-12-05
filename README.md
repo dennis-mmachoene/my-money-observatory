@@ -5,7 +5,7 @@ analytics, machine learning insights and plain-English explanations of how your 
 
 > Educational and analytical tool only. Not financial, investment, tax or planning advice.
 
-**Status:** Phase 1 (statement import pipeline) is complete. See [docs/PLAN.md](docs/PLAN.md).
+**Status:** Phase 1 (statement import) and Phase 2 (analytics engine) are complete. See [docs/PLAN.md](docs/PLAN.md).
 
 ## What works today
 
@@ -14,6 +14,10 @@ analytics, machine learning insights and plain-English explanations of how your 
 - Each import reports what was new, already known, enriched, skipped or worth a look.
 - Built-in checks: running balance reconciliation, statement opening and closing balances,
   Capitec's 2,000-row CSV limit, pending transactions.
+- Every transaction gets a category; your corrections always win and are audited.
+- Monthly income, spending, surplus and health indicators that always add up to the bank balance.
+- Behaviour signals (fees, cash, payday spending, takeaways, lifestyle inflation and more), each with evidence.
+- A behaviour timeline that explains what changed between two periods and why.
 
 ## Run it locally (Windows, PowerShell)
 
@@ -45,5 +49,6 @@ $env:MMO_REAL_DATA_DIR="C:\path\to\your\statements"; pytest -m realdata
 - [Build plan](docs/PLAN.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [How imports and deduplication work](docs/ETL.md)
+- [How the analytics work](docs/ANALYTICS.md)
 - [Security and privacy](docs/SECURITY.md)
 - [Supabase setup](docs/DATABASE.md)

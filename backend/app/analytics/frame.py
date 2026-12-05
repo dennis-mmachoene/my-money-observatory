@@ -1,0 +1,70 @@
+"""Loads a user's transactions into a pandas DataFrame for analysis.
+
+Money stays in integer cents (int64) so sums are exact. Conversion to rands
+happens only when results are presented.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+
+import pandas as pd
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.analytics.categories import CATEGORIES, group_of
+from app.models import Transaction
+
+COLUMNS = [
+    "id",
+    "posting_date",
+    "transaction_at",
+    "description",
+    "merchant",
+    "amount_cents",
+    "balance_cents",
+    "tx_type",
+    "category",
+    "is_fee",
+    "is_internal_transfer",
+]
+
+
+def load_frame(session: Session, user_id: str, start: date | None = None, end: date | None = None) -> pd.DataFrame:
+    stmt = select(*[getattr(Transaction, c) for c in COLUMNS]).where(Transaction.user_id == user_id)
+    if start:
+        stmt = stmt.where(Transaction.posting_date >= start)
+    if end:
+        stmt = stmt.where(Transaction.posting_date <= end)
+    rows = session.execute(stmt.order_by(Transaction.posting_date)).all()
+    df = pd.DataFrame(rows, columns=COLUMNS)
+    return prepare(df)
+
+
+def prepare(df: pd.DataFrame) -> pd.DataFrame:
+    """Add derived columns. Works on an empty frame too."""
+    if df.empty:
+        df = pd.DataFrame(columns=COLUMNS)
+    df = df.copy()
+    df["posting_date"] = pd.to_datetime(df["posting_date"])
+    df["amount_cents"] = df["amount_cents"].astype("int64")
+    df["category"] = df["category"].fillna("uncategorised")
+    df["group"] = df["category"].map(group_of)
+    df["label"] = df["category"].map(lambda c: CATEGORIES[c].label if c in CATEGORIES else c)
+    df["fixed"] = df["category"].map(lambda c: CATEGORIES[c].fixed if c in CATEGORIES else False)
+    df["month"] = df["posting_date"].dt.to_period("M").astype(str)
+    df["merchant"] = df["merchant"].fillna(df["description"])
+    return df
+
+
+SPENDING_GROUPS = ("essential", "obligation", "discretionary", "unclear", "fees")
+
+
+def spending_rows(df: pd.DataFrame) -> pd.DataFrame:
+    """Money spent: outflows in spending groups. Refunds are handled separately."""
+    return df[df["group"].isin(SPENDING_GROUPS) & (df["amount_cents"] < 0)]
+
+
+def income_rows(df: pd.DataFrame) -> pd.DataFrame:
+    """Money received, excluding refunds and moves between own accounts."""
+    return df[(df["group"] == "income") & (df["category"] != "refund") & (df["amount_cents"] > 0)]

@@ -39,3 +39,15 @@ def test_no_money_rows_skipped_and_pending_ignored():
 def test_not_a_pdf():
     with pytest.raises(PdfFormatError):
         extract_capitec_pdf(b"hello")
+
+
+def test_glued_word_is_split_at_category_column():
+    from app.etl.extract.capitec_pdf import _split_at
+
+    chars = [
+        {"text": t, "x0": x, "x1": x + 4}
+        for t, x in zip("45Salary", [284, 288, 299, 304, 308, 311, 315, 318], strict=True)
+    ]
+    word = {"text": "45Salary", "x0": 284, "x1": 322, "top": 10, "bottom": 18, "chars": chars}
+    parts = _split_at([word], 296)
+    assert [p["text"] for p in parts] == ["45", "Salary"]

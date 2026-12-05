@@ -101,6 +101,9 @@ def _enrich(existing: Transaction, new: CleanTransaction, source: SourceType) ->
     existing.is_fee = new.is_fee
     if existing.category_source != "user":
         existing.is_internal_transfer = new.is_internal_transfer
+        existing.category = new.category
+        existing.category_source = "rule"
+        existing.category_confidence = new.category_confidence
     existing.best_source = source.value
     return True
 
@@ -177,6 +180,9 @@ def load_statement(
             bank_parent_category=c.bank_parent_category,
             bank_category=c.bank_category,
             is_internal_transfer=c.is_internal_transfer,
+            category=c.category,
+            category_source="rule" if c.category else None,
+            category_confidence=c.category_confidence,
             needs_review=c.needs_review,
             review_reasons=c.review_reasons,
             best_source=meta.source_type.value,

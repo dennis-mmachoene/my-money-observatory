@@ -48,7 +48,8 @@ TX_TYPE_RULES: list[tuple[str, re.Pattern]] = [
 ]
 
 PREFIX_RE = re.compile(
-    r"^(recurring card purchase|card purchase|online purchase|banking app immediate payment|"
+    r"^(eft debit order \([\d ]+\)|debicheck debit order \([\d ]+\)|registered debit order|"
+    r"recurring card purchase|card purchase|online purchase|banking app immediate payment|"
     r"banking app external payshap payment|banking app external immediate payment|"
     r"banking app external payment|banking app payshap payment|immediate capitec pay payment|"
     r"capitec pay payment|payment received|payshap (account |cellphone )?payment received|"

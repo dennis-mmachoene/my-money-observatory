@@ -80,3 +80,5 @@ class CleanTransaction:
     is_internal_transfer: bool
     needs_review: bool
     review_reasons: list[str] = field(default_factory=list)
+    category: str | None = None
+    category_confidence: float | None = None
