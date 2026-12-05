@@ -36,6 +36,10 @@ Merchant rules fix known bank mistakes, for example a staff canteen can arrive l
 "Doctors & Therapists" and is treated as takeaways. On a real six-year history fewer than 1% of transactions
 stay uncategorised.
 
+**Personal rules** (your employer's payroll reference, family names, local shops) go in
+`backend/local_rules.json`, which git ignores. Copy `backend/local_rules.example.json` to start. They are
+checked before the built-in rules.
+
 Correct a category with `PATCH /api/v1/transactions/{id}`. Your choice is stored as `category_source = user`,
 is never overwritten by rule updates (`POST /api/v1/analytics/recategorise`), and is written to `audit_log`.
 

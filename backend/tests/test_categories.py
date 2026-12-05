@@ -98,3 +98,26 @@ def test_every_category_has_known_group():
     from app.analytics.categories import GROUPS
 
     assert all(c.group in GROUPS for c in CATEGORIES.values())
+
+
+def test_local_rules_file(tmp_path, monkeypatch):
+    from app.analytics import categories
+
+    f = tmp_path / "rules.json"
+    f.write_text(
+        '[{"pattern": "acme canteen", "category": "takeaways"}, {"pattern": "x", "category": "yachts"},'
+        ' {"pattern": "(", "category": "groceries"}, {"nope": 1}]'
+    )
+    rules = categories.load_local_rules(f)
+    assert [c for _, c in rules] == ["takeaways"]  # bad entries skipped, never crash
+    monkeypatch.setattr(categories, "LOCAL_RULES", rules)
+    assert cat("Acme Canteen Pretoria (Card 1234)", bank="Doctors & Therapists").category == "takeaways"
+
+
+def test_missing_or_broken_local_rules_file(tmp_path):
+    from app.analytics.categories import load_local_rules
+
+    assert load_local_rules(tmp_path / "absent.json") == []
+    bad = tmp_path / "bad.json"
+    bad.write_text("{not json")
+    assert load_local_rules(bad) == []
