@@ -168,3 +168,36 @@ class AuditLog(Base):
     before: Mapped[dict | None] = mapped_column(JSON)
     after: Mapped[dict | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class ModelRun(Base):
+    """One training or evaluation run of a machine learning model, with its scores.
+
+    Models are retrained on demand from the user's own data and are not stored
+    as files. This table keeps the evidence: how much data, how well it scored
+    against a simple baseline, and whether it was trusted enough to be used.
+    """
+
+    __tablename__ = "ml_model_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(36), index=True)
+    kind: Mapped[str] = mapped_column(String(40))  # category_classifier
+    status: Mapped[str] = mapped_column(String(20))  # accepted|rejected|insufficient_data
+    samples: Mapped[int] = mapped_column(Integer, default=0)
+    metrics: Mapped[dict] = mapped_column(JSON, default=dict)
+    applied: Mapped[int] = mapped_column(Integer, default=0)  # rows the model changed
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class AnomalyFeedback(Base):
+    """The user's verdict on something flagged as unusual, so it is not raised again."""
+
+    __tablename__ = "anomaly_feedback"
+    __table_args__ = (UniqueConstraint("user_id", "anomaly_key", name="uq_anomaly_feedback"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String(36), index=True)
+    anomaly_key: Mapped[str] = mapped_column(String(120))  # tx:<id> or spike:<category>:<month>
+    status: Mapped[str] = mapped_column(String(20))  # dismissed|confirmed
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

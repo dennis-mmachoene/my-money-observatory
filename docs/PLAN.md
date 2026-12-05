@@ -9,7 +9,7 @@ on its own branch, opened as a pull request with `gh pr create`, and merged with
 | 0 | `main` | Repo layout, plan, CI workflows, security rules | Done |
 | 1 | `phase-1-etl` | Statement import pipeline (Capitec CSV + PDF), dedup, import history, upload API | Done |
 | 2 | `phase-2-analytics` | Financial intelligence engine (deterministic numbers) and rule-based categories | Done |
-| 3 | `phase-3-ml` | Machine learning service: classifier, anomalies, clusters, recurring, forecasts | Next |
+| 3 | `phase-3-ml` | Machine learning service: classifier, anomalies, clusters, recurring, forecasts | Done |
 | 4 | `phase-4-security` | Supabase auth and RLS live, migrations, audit trail, export and account deletion | Planned |
 | 5 | `phase-5-frontend` | React observatory: dashboard, six observatories, transaction explorer | Planned |
 | 6 | `phase-6-analyst` | Claude conversational analyst with tool calling and conversation memory | Planned |
@@ -50,7 +50,7 @@ All numbers come from deterministic Python, never from an LLM.
 - The "behaviour timeline": per category, what changed between two periods and which merchants drove it.
 - API endpoints for each metric, every response carrying a plain-English explanation and the data behind it.
 
-## Phase 3: Machine learning service
+## Phase 3: Machine learning service (done, see ML.md)
 
 - Transaction classifier: TF-IDF on normalised descriptions plus amount and type features, logistic
   regression. Trained on bank categories and user corrections. Not trained below a minimum of labelled
@@ -60,9 +60,11 @@ All numbers come from deterministic Python, never from an LLM.
 - Behaviour clustering: K-Means on monthly spending profiles; the number of clusters chosen by silhouette
   score, with a minimum of 12 months of data.
 - Recurring payments: grouping by merchant and amount band, interval regularity, next expected date.
-- Forecasting: exponential smoothing (statsmodels) on monthly spend per category with prediction intervals;
-  a seasonal-naive baseline is always reported, and the model is only shown when it beats the baseline.
-- Model registry table: version, training size, metrics, trained_at. Retraining after corrections.
+- Forecasting: exponential smoothing (statsmodels) on monthly income and spending, with ranges from real
+  backtest errors; simple baselines are always tested, and the model is only shown when it beats them.
+  Per-category forecasts were deferred: most categories are too irregular.
+- Model registry table (`ml_model_runs`): training size, metrics, status. Retrained on demand after corrections.
+- Trends: linear regression slope with a significance test, so noise is not reported as a trend.
 
 ## Phase 4: Security and Supabase
 

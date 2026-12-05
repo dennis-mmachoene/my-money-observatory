@@ -12,8 +12,10 @@ Order of trust when choosing a category:
     3. a mapping of the bank's category    (confidence 0.80)
     4. a fallback from the transaction type (confidence 0.40, flagged for review)
 
-Phase 3 adds a machine learning model trained on these labels and on the
-user's corrections; it slots in between steps 1 and 2.
+A machine learning model (app/ml/classifier.py) learns from these labels and
+the user's corrections. It may relabel only rows the rules were unsure about
+(confidence below 0.8), marks them category_source = "model", and never
+touches the user's own choices.
 """
 
 from __future__ import annotations

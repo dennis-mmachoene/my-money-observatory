@@ -6,8 +6,9 @@ Nothing to set up. The default `MMO_DATABASE_URL=sqlite:///./mmo_dev.db` creates
 
 ## Supabase
 
-1. In the Supabase dashboard, open **SQL Editor** and run `backend/migrations/001_initial.sql` once.
-   It creates the tables, indexes and row level security policies.
+1. In the Supabase dashboard, open **SQL Editor** and run each file in `backend/migrations/` once,
+   in number order (`001_initial.sql`, then `002_ml.sql`). They create the tables, indexes and row
+   level security policies.
 2. In **Project Settings > Database**, copy the session pooler connection string and set
    `MMO_DATABASE_URL=postgresql+psycopg://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres`
 3. In **Project Settings > API**, copy the JWT secret into `MMO_SUPABASE_JWT_SECRET`.
