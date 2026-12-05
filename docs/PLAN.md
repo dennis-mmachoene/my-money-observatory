@@ -10,7 +10,7 @@ on its own branch, opened as a pull request with `gh pr create`, and merged with
 | 1 | `phase-1-etl` | Statement import pipeline (Capitec CSV + PDF), dedup, import history, upload API | Done |
 | 2 | `phase-2-analytics` | Financial intelligence engine (deterministic numbers) and rule-based categories | Done |
 | 3 | `phase-3-ml` | Machine learning service: classifier, anomalies, clusters, recurring, forecasts | Done |
-| 4 | `phase-4-security` | Supabase auth and RLS live, migrations, audit trail, export and account deletion | Planned |
+| 4 | `phase-4-security` | Supabase sign-in checks, migration runner, rate limits, audit trail, export and account deletion | Done |
 | 5 | `phase-5-frontend` | React observatory: dashboard, six observatories, transaction explorer | Planned |
 | 6 | `phase-6-analyst` | Claude conversational analyst with tool calling and conversation memory | Planned |
 | 7 | `phase-7-production` | Deployment (no Docker), monitoring, backups, release checklist | Planned |
@@ -66,12 +66,18 @@ All numbers come from deterministic Python, never from an LLM.
 - Model registry table (`ml_model_runs`): training size, metrics, status. Retrained on demand after corrections.
 - Trends: linear regression slope with a significance test, so noise is not reported as a trend.
 
-## Phase 4: Security and Supabase
+## Phase 4: Security and Supabase (done, see SECURITY.md and DATABASE.md)
 
-- Supabase Auth on the frontend; the API verifies the access token on every request (already in place).
-- Schema applied through migrations; row level security on every table (`backend/migrations/001_initial.sql`).
-- Audit trail for every user edit; data export (CSV and JSON); full account deletion.
-- Rate limiting on upload and chat endpoints; security headers; dependency and secret scanning in CI.
+- Sign-in verified with Supabase's asymmetric signing keys (JWKS), legacy shared secret as fallback;
+  algorithm confusion, missing claims and anonymous tokens refused.
+- Production safety checks at startup: sign-in configured, Postgres with sslmode=require, no wildcard
+  or localhost CORS; API docs hidden in production.
+- Security headers, request ids, privacy-safe request logs, no stack traces or echoed input in errors.
+- Per-user rate limits on uploads, model training, exports and all requests.
+- Upload hardening: PDF page cap, cleaned file names.
+- Your data: record counts, audit trail, export (JSON or CSV zip), full deletion with confirmation.
+- Migration runner with checksums (`python -m scripts.migrate`), tested against Postgres in CI.
+- Field-level encryption considered and declined, with the reasoning in SECURITY.md.
 
 ## Phase 5: Frontend observatory
 

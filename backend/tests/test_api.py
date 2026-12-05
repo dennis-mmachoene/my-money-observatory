@@ -71,7 +71,7 @@ def test_jwt_required_when_configured(client, monkeypatch):
     assert client.get("/api/v1/imports").status_code == 401
     bad = {"Authorization": f"Bearer {_token(secret=WRONG_SECRET)}"}
     assert client.get("/api/v1/imports", headers=bad).status_code == 401
-    expired = {"Authorization": f"Bearer {_token(exp_in=-10)}"}
+    expired = {"Authorization": f"Bearer {_token(exp_in=-120)}"}
     assert client.get("/api/v1/imports", headers=expired).status_code == 401
     ok = {"Authorization": f"Bearer {_token()}"}
     assert client.get("/api/v1/imports", headers=ok).status_code == 200

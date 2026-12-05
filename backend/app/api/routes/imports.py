@@ -10,6 +10,7 @@ from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.api.auth import CurrentUser, get_current_user
+from app.api.security import rate_limit
 from app.config import Settings, get_settings
 from app.db import get_session
 from app.etl.service import ALLOWED_EXTENSIONS, StatementImportError, import_statement
@@ -59,7 +60,7 @@ class ImportOut(BaseModel):
         )
 
 
-@router.post("", status_code=status.HTTP_201_CREATED)
+@router.post("", status_code=status.HTTP_201_CREATED, dependencies=[Depends(rate_limit("uploads"))])
 async def upload_statement(
     file: UploadFile = File(...),
     user: CurrentUser = Depends(get_current_user),
@@ -77,7 +78,7 @@ async def upload_statement(
     if not data:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "File is empty")
     try:
-        summary = import_statement(user.id, name, data)
+        summary = import_statement(user.id, name, data, max_pdf_pages=settings.max_pdf_pages)
     except StatementImportError as exc:
         raise HTTPException(422, str(exc)) from exc
     finally:

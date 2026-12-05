@@ -7,6 +7,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 
 from app import db as db_module
+from app.api.security import limiter
 from app.config import get_settings
 from app.db import Base
 
@@ -19,6 +20,7 @@ _pg_engine = create_engine(PG_URL, pool_pre_ping=True) if PG_URL else None
 def fresh_db(monkeypatch):
     """Every test gets its own empty database."""
     monkeypatch.setenv("MMO_ENVIRONMENT", "test")
+    limiter.reset()  # rate limit counters are per process; start each test clean
     monkeypatch.delenv("MMO_SUPABASE_JWT_SECRET", raising=False)
     get_settings.cache_clear()
     if _pg_engine is not None:

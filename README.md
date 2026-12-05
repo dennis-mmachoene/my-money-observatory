@@ -5,7 +5,7 @@ analytics, machine learning insights and plain-English explanations of how your 
 
 > Educational and analytical tool only. Not financial, investment, tax or planning advice.
 
-**Status:** Phases 1 to 3 (statement import, analytics engine, machine learning) are complete. See [docs/PLAN.md](docs/PLAN.md).
+**Status:** Phases 1 to 4 (statement import, analytics engine, machine learning, security) are complete. See [docs/PLAN.md](docs/PLAN.md).
 
 ## What works today
 
@@ -21,6 +21,8 @@ analytics, machine learning insights and plain-English explanations of how your 
 - A category model that learns from your corrections, used only when it beats a baseline.
 - Unusual payments (robust statistics and Isolation Forest), recurring payments, month types (K-Means),
   forecasts with tested ranges, and trends that separate real change from noise.
+- Supabase sign-in, per-user rate limits, security headers, and a full export or deletion of your data
+  at any time.
 
 ## Run it locally (Windows, PowerShell)
 

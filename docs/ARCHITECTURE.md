@@ -26,6 +26,9 @@ flowchart LR
 | Database models | `backend/app/models.py` | 1 |
 | Analytics engine | `backend/app/analytics/` | 2 |
 | ML service | `backend/app/ml/` | 3 |
+| Security: headers, rate limits | `backend/app/api/security.py` | 4 |
+| Your data: export and deletion | `backend/app/account.py`, `backend/app/api/routes/account.py` | 4 |
+| Migration runner | `backend/scripts/migrate.py` | 4 |
 | AI analyst and memory | `backend/app/ai/` | 6 |
 | Frontend | `frontend/` | 5 |
 
