@@ -2,40 +2,136 @@
 
 Bank statements are highly sensitive. These rules apply to every phase.
 
-## In place now (Phase 1)
+## What we protect against
 
-- **Authentication.** Every API route needs a valid Supabase access token (HS256, audience
-  `authenticated`). Without `MMO_SUPABASE_JWT_SECRET` the API runs as a local dev user, and refuses
-  to serve at all when `MMO_ENVIRONMENT=production`.
-- **Authorisation.** Every query filters by the signed-in user's id. Tests prove one user cannot see
-  another's imports or transactions.
-- **Uploads.** Only `.csv` and `.pdf`; size capped (`MMO_MAX_UPLOAD_MB`); the PDF magic bytes and the
-  Capitec CSV header are checked; the file is processed in memory and never written to disk.
-  Only its SHA-256 is kept, to recognise re-uploads.
-- **Account numbers.** Stored only as a mask (`******1234`) and a one-way hash.
-- **Secrets.** Read from environment variables on the server. `.env` is git-ignored. Nothing secret is
-  ever sent to the frontend.
-- **Statements are never committed.** `.gitignore` excludes `*.csv`, `*.pdf` and database files.
-  Tests use synthetic statements built in `tests/helpers.py`.
-- **CI** scans every push for leaked secrets and audits Python dependencies.
+| Threat | Main defences |
+|---|---|
+| Someone else reads your data | Verified sign-in on every request; every query filtered by your user id; row level security in the database |
+| A forged or stolen sign-in token | Signature checked with Supabase's public keys; issuer, audience and expiry required; short-lived tokens |
+| A hostile upload | Size and page caps, file-type checks by content, files processed in memory and never stored, cleaned file names |
+| Abuse or a runaway script | Per-user rate limits on uploads, model training, exports and all requests |
+| Data leaking through errors or logs | No stack traces or submitted values in error replies; logs record method, path, status and user id only |
+| Leaked secrets or committed statements | Secrets in server environment only; CI secret scanning; CI check that no statement files are committed |
+| Data kept longer than wanted | Full export and full deletion at any time |
+
+## Sign-in (authentication)
+
+Every API route needs a valid Supabase access token. Two ways to verify it, set in `backend/.env`:
+
+- **Signing keys (recommended).** Set `MMO_SUPABASE_URL=https://<project-ref>.supabase.co`. Tokens
+  must be signed with one of the project's asymmetric keys (ES256 or RS256). The API fetches the public
+  keys from `<project>/auth/v1/.well-known/jwks.json` and caches them for 10 minutes. The issuer must be
+  `<project>/auth/v1`. A key revoked in Supabase disappears from that list, so its tokens stop working
+  with no change here.
+- **Legacy shared secret.** `MMO_SUPABASE_JWT_SECRET` verifies HS256 tokens. Supabase recommends
+  moving off this, because anyone holding the secret can create valid tokens.
+
+Each method accepts only its own algorithms, so a token cannot switch method by editing its header
+(tested, including an HS256 token signed with the public key). Tokens without expiry, audience or a
+user id are refused, as are anonymous-key tokens. If the key list cannot be fetched the API answers
+503, never "let them in". Up to 30 seconds of clock difference is allowed.
+
+Without either setting the API runs as a fixed local dev user. It refuses to start that way in production.
+
+## Authorisation
+
+Every query filters by the user id from the verified token, never from anything the client sends.
+Tests prove one user cannot see, export or delete another's data.
+
+## Production safety checks
+
+With `MMO_ENVIRONMENT=production` the API refuses to start unless:
+
+- sign-in is configured, and the Supabase URL uses https
+- the database is Postgres, with `sslmode=require` (encrypted connection)
+- allowed browser origins (CORS) are real site addresses, not `*` or localhost
+
+It also hides the interactive API docs.
+
+## Uploads
+
+- Only `.csv` and `.pdf`. The content is checked too: PDF magic bytes, and the Capitec CSV header.
+- Size cap (`MMO_MAX_UPLOAD_MB`, default 15) and PDF page cap (`MMO_MAX_PDF_PAGES`, default 300).
+- Processed in memory and never written to disk. Only a SHA-256 of the file is kept, to recognise re-uploads.
+- File names are reduced to the name itself: no folders, control or reserved characters, at most 200 characters.
+
+## HTTP hardening
+
+Every response carries: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+`Referrer-Policy: no-referrer`, a strict `Content-Security-Policy` (the API serves only JSON),
+`Cache-Control: no-store` (financial data must not sit in browser or proxy caches), a
+`Permissions-Policy` and an `X-Request-ID`. Production adds `Strict-Transport-Security`. The server
+banner is removed.
+
+Errors never include stack traces. A crash returns a generic message and the request id; the details
+go to the server log under that id. Validation errors name the field but do not echo what was sent.
+
+## Rate limits
+
+Per signed-in user, sliding window:
+
+| What | Default | Setting |
+|---|---|---|
+| Statement uploads | 30 per hour | `MMO_RATE_LIMIT_UPLOADS_PER_HOUR` |
+| Model training | 10 per hour | `MMO_RATE_LIMIT_TRAINING_PER_HOUR` |
+| Data exports | 10 per hour | `MMO_RATE_LIMIT_EXPORTS_PER_HOUR` |
+| All API requests | 300 per minute | `MMO_RATE_LIMIT_REQUESTS_PER_MINUTE` |
+
+Over the limit: HTTP 429 with a `Retry-After` header. Counters live in the API process's memory.
+That suits one API process, which is how this app runs. Several processes would each count separately;
+that setup would need a shared store such as Redis.
+
+## Your data: audit, export, deletion
+
+- `GET /api/v1/account`: how many records are kept about you, per table.
+- `GET /api/v1/account/audit`: every change made to your data (category edits, notes, flags, anomaly
+  feedback, model re-categorisation, exports), newest first. The audit log has no update or delete path,
+  except full account deletion.
+- `GET /api/v1/account/export?format=json|csv`: everything stored about you, as one JSON file or a zip
+  with one CSV per table. Exports are audited.
+- `DELETE /api/v1/account` with `{"confirm": "delete all my data"}`: permanently deletes every row you
+  own, across every table, in one database transaction. It cannot be undone.
+
+The sign-in account itself is held by Supabase Auth, outside this database. Delete it in the Supabase
+dashboard (Authentication > Users). The frontend (Phase 5) will offer both steps together.
+
+## Encryption
+
+- **In transit:** HTTPS to the API (HSTS in production); `sslmode=require` to the database, enforced at startup.
+- **At rest:** Supabase encrypts its disks (AES-256).
+- **Field-level encryption: decided against for now.** Every analysis reads descriptions and amounts,
+  so the API would need the decryption key on the same server that holds the database password. An
+  attacker who reaches that server gets both, so field encryption would add complexity without stopping
+  that attacker. The real risks are covered by: no raw account numbers stored (only a mask and a hash),
+  statement files never stored, server-only database credentials, row level security, and deletion on
+  demand. If the API and database ever run under different trust boundaries, revisit this.
 
 ## Database (Supabase)
 
-`backend/migrations/001_initial.sql` enables row level security on every table with a policy of
-`user_id = auth.uid()`. The API connects with a server-side role and filters itself; RLS is a second
-wall in case a browser key is ever misused. `audit_log` has no update or delete path.
+Every table has row level security with a policy of `user_id = auth.uid()`. The API connects with a
+server-side role and filters itself; RLS is a second wall in case a browser key is ever misused.
+Migrations are applied with `python -m scripts.migrate` (see DATABASE.md).
 
-Encryption: Supabase encrypts data at rest and all connections use TLS. Field-level encryption for
-descriptions is planned for Phase 4 if the threat model needs it.
+## Secrets and key rotation
+
+- Secrets are read from environment variables on the server. `.env` is git-ignored. Nothing secret is
+  sent to the frontend. Statement files are git-ignored; tests use synthetic statements.
+- **Signing key (Supabase):** create a standby key, make it active, wait for old tokens to expire
+  (default 1 hour), then revoke the old key. The API picks up the change within 10 minutes. No restart.
+- **Database password:** reset it in Supabase, update `MMO_DATABASE_URL`, restart the API.
+- **Legacy JWT secret:** cannot be rotated in place. Move to signing keys instead.
+- **Anthropic API key (Phase 6):** create a new key, update the server setting, restart, delete the old key.
+
+## CI
+
+Every push and pull request: gitleaks secret scan, a check that no statement or database files are
+committed, `pip-audit` on dependencies, Dependabot for library and action updates, and the full test
+suite on SQLite and Postgres (including migrations and row level security).
 
 ## The AI analyst (Phase 6)
 
 - The Claude API key lives on the server only.
-- Claude never receives raw statements, account numbers or the full transaction table. It calls
-  backend tools that return aggregated results or small, specific transaction lists for the signed-in user.
+- Claude never receives raw statements, account numbers or the full transaction table. It calls backend
+  tools that return aggregated results or small, specific transaction lists for the signed-in user.
 - Every tool checks the user id from the verified token, not from anything the model says.
 - Outputs are labelled as educational analysis, not financial advice.
-
-## Planned (Phase 4)
-
-Data export, full account deletion, audit trail UI, rate limiting, security headers, and key rotation steps.

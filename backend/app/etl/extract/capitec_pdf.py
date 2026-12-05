@@ -239,12 +239,20 @@ def _meta_from_first_page(text: str) -> StatementMeta:
     )
 
 
-def extract_capitec_pdf(data: bytes) -> ExtractResult:
+DEFAULT_MAX_PAGES = 300
+
+
+def extract_capitec_pdf(data: bytes, max_pages: int = DEFAULT_MAX_PAGES) -> ExtractResult:
     if not data.startswith(b"%PDF-"):
         raise PdfFormatError("Not a PDF file")
     warnings: list[str] = []
     try:
         with pdfplumber.open(io.BytesIO(data)) as pdf:
+            # A page cap stops a hostile or broken file from tying up the server.
+            if len(pdf.pages) > max_pages:
+                raise PdfFormatError(
+                    f"This PDF has {len(pdf.pages)} pages; the limit is {max_pages}. Upload a shorter statement period."
+                )
             first_text = pdf.pages[0].extract_text() or ""
             if not first_text.strip():
                 raise PdfFormatError(
