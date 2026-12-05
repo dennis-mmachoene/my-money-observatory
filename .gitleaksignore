@@ -1,0 +1,3 @@
+# Reviewed false positives. Format: commit:file:rule:line
+# Fake JWT secret in a test, replaced with a per-run random value in the next commit.
+4c2dd6aedb0db5a79a55d94d71fb8c6fcef3cba6:backend/tests/test_api.py:generic-api-key:69

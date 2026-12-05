@@ -1,3 +1,4 @@
+import secrets
 import time
 
 import jwt
@@ -8,7 +9,9 @@ from app.config import get_settings
 from app.main import app
 from tests.helpers import capitec_csv, capitec_pdf
 
-SECRET = "test-secret-at-least-32-characters-long!!"
+# Generated per run so no secret-looking text is stored in the repository.
+SECRET = secrets.token_urlsafe(32)
+WRONG_SECRET = secrets.token_urlsafe(32)
 
 
 @pytest.fixture
@@ -66,7 +69,7 @@ def test_jwt_required_when_configured(client, monkeypatch):
     monkeypatch.setenv("MMO_SUPABASE_JWT_SECRET", SECRET)
     get_settings.cache_clear()
     assert client.get("/api/v1/imports").status_code == 401
-    bad = {"Authorization": f"Bearer {_token(secret='wrong-secret-also-32-characters-long')}"}
+    bad = {"Authorization": f"Bearer {_token(secret=WRONG_SECRET)}"}
     assert client.get("/api/v1/imports", headers=bad).status_code == 401
     expired = {"Authorization": f"Bearer {_token(exp_in=-10)}"}
     assert client.get("/api/v1/imports", headers=expired).status_code == 401
