@@ -16,9 +16,10 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_prefix="MMO_", extra="ignore")
 
     environment: str = Field("development", description="development | test | production")
-    # Supabase Postgres in production, e.g.
-    # postgresql+psycopg://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require
-    database_url: str = "sqlite:///./mmo_dev.db"
+    # Your Supabase database (session pooler), e.g.
+    # postgresql+psycopg://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres
+    # Required: there is no SQLite fallback. Encryption (sslmode=require) is added automatically.
+    database_url: str | None = None
 
     # Supabase project URL, e.g. https://<project-ref>.supabase.co. When set, access tokens are verified
     # with the project's public signing keys (JWKS), the recommended method.
@@ -64,10 +65,8 @@ class Settings(BaseSettings):
             problems.append("Set MMO_SUPABASE_URL (or the legacy MMO_SUPABASE_JWT_SECRET) so tokens can be verified.")
         if self.supabase_url and not self.supabase_url.startswith("https://"):
             problems.append("MMO_SUPABASE_URL must use https.")
-        if not self.database_url.startswith("postgresql"):
-            problems.append("MMO_DATABASE_URL must point to Postgres in production, not SQLite.")
-        elif "sslmode=require" not in self.database_url and "sslmode=verify" not in self.database_url:
-            problems.append("MMO_DATABASE_URL must include sslmode=require so the database connection is encrypted.")
+        if not self.database_url:
+            problems.append("Set MMO_DATABASE_URL to your Supabase connection string.")
         if any(o == "*" or "localhost" in o or "127.0.0.1" in o for o in self.cors_origins):
             problems.append("MMO_CORS_ORIGINS must list only your real site address in production.")
         return problems

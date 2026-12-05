@@ -299,8 +299,9 @@ export interface Transaction {
   tx_type: string;
   bank_category: string | null;
   category: string | null;
-  category_source: "rule" | "model" | "user" | null;
+  category_source: "rule" | "model" | "user_rule" | "user" | null;
   category_confidence: number | null;
+  rule_id: string | null;
   user_note: string | null;
   user_flag: "suspicious" | "unfamiliar" | null;
   is_fee: boolean;
@@ -376,4 +377,35 @@ export interface AccountSummary {
 export interface AuditPage {
   total: number;
   items: { id: number; at: string; entity: string; entity_id: string; action: string; before: unknown; after: unknown }[];
+}
+
+export type RuleAction = "category" | "own_account" | "not_own_account";
+
+export interface Rule {
+  id: string;
+  action: RuleAction;
+  category: string | null;
+  category_label: string | null;
+  match_type: "merchant" | "contains" | "regex";
+  pattern: string;
+  label: string;
+  direction: "any" | "in" | "out";
+  source: "user" | "imported";
+  transactions: number;
+  created_at: string | null;
+  description: string;
+}
+
+export interface RuleRequest {
+  action: RuleAction;
+  category?: string;
+  transaction_id?: string;
+  pattern?: string;
+  direction?: "any" | "in" | "out";
+}
+
+export interface RulePreview {
+  would_change: number;
+  description: string;
+  examples: { id: string; date: string; description: string; amount_cents: number }[];
 }

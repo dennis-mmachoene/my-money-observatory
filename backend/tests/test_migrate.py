@@ -55,6 +55,35 @@ def test_migrations_build_the_schema_the_models_expect(schema_engine):
     assert all(rls[t.name] for t in Base.metadata.sorted_tables), rls
 
 
+def test_supabase_public_roles_get_no_access(schema_engine):
+    """Simulate Supabase's anon and authenticated roles: after the migrations they can read nothing."""
+    engine, schema = schema_engine
+    admin = create_engine(PG_URL)
+    with admin.begin() as conn:
+        for role in ("anon", "authenticated"):
+            conn.execute(
+                text(f"DO $$ BEGIN CREATE ROLE {role} NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$")
+            )
+            conn.execute(text(f"GRANT USAGE ON SCHEMA {schema} TO {role}"))
+            # Supabase grants these by default; the lockdown must take them away again.
+            conn.execute(text(f"ALTER DEFAULT PRIVILEGES IN SCHEMA {schema} GRANT ALL ON TABLES TO {role}"))
+    admin.dispose()
+    migrate.migrate(engine)
+    with engine.connect() as conn:
+        tables = [
+            r[0] for r in conn.execute(text("SELECT tablename FROM pg_tables WHERE schemaname = :s"), {"s": schema})
+        ]
+        assert "user_rules" in tables
+        for t in tables:
+            for role in ("anon", "authenticated"):
+                for priv in ("SELECT", "INSERT", "UPDATE", "DELETE"):
+                    assert not conn.execute(
+                        text("SELECT has_table_privilege(:r, :t, :p)"), {"r": role, "t": f"{schema}.{t}", "p": priv}
+                    ).scalar(), (role, t, priv)
+        policies = conn.execute(text("SELECT count(*) FROM pg_policies WHERE schemaname = :s"), {"s": schema}).scalar()
+        assert policies == 0  # row level security on, no policies: nobody but the owner sees rows
+
+
 def test_running_twice_changes_nothing(schema_engine):
     engine, _ = schema_engine
     migrate.migrate(engine)
@@ -82,7 +111,7 @@ def test_a_failing_migration_leaves_no_trace(schema_engine, tmp_path: Path):
     engine, schema = schema_engine
     (tmp_path / "001_ok.sql").write_text("CREATE TABLE ok_table (id int);")
     (tmp_path / "002_broken.sql").write_text("CREATE TABLE half_done (id int);\nTHIS IS NOT SQL;")
-    with pytest.raises(Exception):  # noqa: B017 - the database error type varies by driver
+    with pytest.raises(migrate.MigrationError, match="002_broken.sql failed and was rolled back"):
         migrate.migrate(engine, tmp_path)
     tables = set(inspect(engine).get_table_names(schema=schema))
     assert "ok_table" in tables and "half_done" not in tables
@@ -96,5 +125,5 @@ def test_bad_file_names_are_refused(tmp_path: Path):
 
 
 def test_sqlite_is_refused():
-    with pytest.raises(migrate.MigrationError, match="Postgres"):
+    with pytest.raises(migrate.MigrationError, match="PostgreSQL"):
         migrate.migrate(create_engine("sqlite://"))

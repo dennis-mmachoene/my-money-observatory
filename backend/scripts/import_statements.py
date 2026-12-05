@@ -1,7 +1,11 @@
 """Import one or more statement files from the command line.
 
 Usage:
-    python -m scripts.import_statements path/to/*.csv path/to/*.pdf [--user USER_ID]
+    python -m scripts.import_statements path/to/*.csv path/to/*.pdf --user YOUR_USER_ID
+
+YOUR_USER_ID is your Supabase user id (Authentication > Users in the Supabase dashboard),
+so the transactions belong to you when you sign in to the app. Without --user they go to
+the local dev user, which only local mode (no sign-in) can see.
 """
 
 from __future__ import annotations
@@ -12,7 +16,6 @@ import sys
 from pathlib import Path
 
 from app.config import get_settings
-from app.db import init_db
 from app.etl.money import format_rands  # noqa: F401  (handy in interactive use)
 from app.etl.service import StatementImportError, import_statement
 
@@ -23,7 +26,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--user", default=get_settings().dev_user_id)
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.WARNING)
-    init_db()
 
     # Oldest statements first gives the most natural history, but order does not change the result.
     failed = 0

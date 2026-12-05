@@ -15,6 +15,8 @@ from app.api import auth
 from app.config import get_settings
 from app.main import app
 
+pytestmark = pytest.mark.usefixtures("db")
+
 PROJECT = "https://abcdefgh.supabase.co"
 ISSUER = f"{PROJECT}/auth/v1"
 KEY = ec.generate_private_key(ec.SECP256R1())

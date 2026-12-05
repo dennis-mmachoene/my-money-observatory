@@ -1,6 +1,7 @@
 """Re-apply category rules to stored transactions (after the rules improve).
 
-Rows the user has categorised themselves are never touched.
+Rows the user corrected one by one are never touched. The built-in rules run
+first, then the user's own rules are applied on top, so they keep winning.
 """
 
 from __future__ import annotations
@@ -9,6 +10,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.analytics.categories import categorise
+from app.analytics.rules import apply_rules
 from app.models import Transaction
 
 
@@ -17,7 +19,7 @@ def recategorise(session: Session, user_id: str) -> int:
     rows = session.scalars(
         select(Transaction).where(
             Transaction.user_id == user_id,
-            or_(Transaction.category_source.is_(None), Transaction.category_source != "user"),
+            or_(Transaction.category_source.is_(None), Transaction.category_source.not_in(("user", "user_rule"))),
         )
     )
     for tx in rows:
@@ -35,4 +37,5 @@ def recategorise(session: Session, user_id: str) -> int:
             tx.category_source = result.source
             tx.category_confidence = result.confidence
             changed += 1
-    return changed
+    session.flush()
+    return changed + apply_rules(session, user_id)

@@ -13,6 +13,7 @@
   "category": "bank_fees",
   "category_source": "rule",
   "category_confidence": 0.99,
+  "rule_id": null,
   "user_note": "x",
   "user_flag": null,
   "is_fee": true,

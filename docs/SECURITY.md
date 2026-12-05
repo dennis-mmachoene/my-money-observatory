@@ -6,7 +6,7 @@ Bank statements are highly sensitive. These rules apply to every phase.
 
 | Threat | Main defences |
 |---|---|
-| Someone else reads your data | Verified sign-in on every request; every query filtered by your user id; row level security in the database |
+| Someone else reads your data | Verified sign-in on every request; every query filtered by your user id; database tables locked against all browser access |
 | A forged or stolen sign-in token | Signature checked with Supabase's public keys; issuer, audience and expiry required; short-lived tokens |
 | A hostile upload | Size and page caps, file-type checks by content, files processed in memory and never stored, cleaned file names |
 | Abuse or a runaway script | Per-user rate limits on uploads, model training, exports and all requests |
@@ -108,9 +108,22 @@ dashboard (Authentication > Users). The frontend (Phase 5) will offer both steps
 
 ## Database (Supabase)
 
-Every table has row level security with a policy of `user_id = auth.uid()`. The API connects with a
-server-side role and filters itself; RLS is a second wall in case a browser key is ever misused.
-Migrations are applied with `python -m scripts.migrate` (see DATABASE.md).
+Only the API talks to the database, as the table owner. The browser uses Supabase for sign-in only.
+Every table has row level security **on with no policies**, and Supabase's public roles (`anon`,
+`authenticated`) have no privileges at all (migration `003`), so a leaked browser key or a forgotten
+Data API reads nothing. The Data API should also be switched off (DATABASE.md). The API refuses
+non-Postgres databases, adds `sslmode=require` to any remote connection and refuses weaker settings, and
+will not start until every migration has been applied.
+
+Tests never touch Supabase: they need a throwaway Postgres, refuse Supabase hosts, and ignore `backend/.env`.
+
+## Your rules
+
+What you teach the app ("payments to X are groceries", "X is my own account") is stored per user in the
+database, never in files or in the public repository. Rules are listed under Your data, can be deleted,
+are included in exports and full deletion, and every change is audited. Rules from the API match plain
+text only; regular expressions are accepted only from the one-time import of the old rules file, so no
+request can submit a pattern built to stall the server.
 
 ## Secrets and key rotation
 
@@ -126,7 +139,7 @@ Migrations are applied with `python -m scripts.migrate` (see DATABASE.md).
 
 Every push and pull request: gitleaks secret scan, a check that no statement or database files are
 committed, `pip-audit` on dependencies, Dependabot for library and action updates, and the full test
-suite on SQLite and Postgres (including migrations and row level security).
+suite on a throwaway Postgres for every Python version (including migrations and the lockdown).
 
 ## The AI analyst (Phase 6)
 

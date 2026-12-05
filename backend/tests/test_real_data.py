@@ -1,6 +1,6 @@
 """Optional check against your own statements. Never runs in CI.
 
-MMO_REAL_DATA_DIR=C:/path/to/statements pytest -m realdata
+MMO_REAL_DATA_DIR=C:/path/to/statements MMO_TEST_DATABASE_URL=<throwaway postgres> pytest -m realdata
 """
 
 import os
@@ -14,7 +14,11 @@ from app.etl.service import import_statement
 from app.models import Transaction
 
 DATA = os.environ.get("MMO_REAL_DATA_DIR")
-pytestmark = [pytest.mark.realdata, pytest.mark.skipif(not DATA, reason="MMO_REAL_DATA_DIR not set")]
+pytestmark = [
+    pytest.mark.realdata,
+    pytest.mark.skipif(not DATA, reason="MMO_REAL_DATA_DIR not set"),
+    pytest.mark.usefixtures("db"),
+]
 
 
 def test_full_history_reconciles_and_is_idempotent():

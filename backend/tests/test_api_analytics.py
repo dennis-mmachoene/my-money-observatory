@@ -8,6 +8,8 @@ from app.config import get_settings
 from app.main import app
 from tests.helpers import ACCOUNT, capitec_csv
 
+pytestmark = pytest.mark.usefixtures("db")
+
 
 def multi_month_csv() -> bytes:
     rows, bal, n = [], 0.0, 0

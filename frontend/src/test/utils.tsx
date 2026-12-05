@@ -61,6 +61,7 @@ const ROUTES: [RegExp, Handler][] = [
   [/^\/api\/v1\/imports$/, () => imports],
   [/^\/api\/v1\/account$/, () => account],
   [/^\/api\/v1\/account\/audit$/, () => audit],
+  [/^\/api\/v1\/rules$/, () => ({ rules: [], explanation: "" })],
 ];
 
 function json(body: unknown, status = 200, headers: Record<string, string> = {}) {

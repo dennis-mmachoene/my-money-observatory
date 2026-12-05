@@ -5,27 +5,25 @@ Bank categories are a useful hint, but they are sometimes wrong (a staff
 canteen labelled "Doctors & Therapists"), and they change between statement
 versions. Our list stays stable so trends over years remain comparable.
 
-Order of trust when choosing a category:
-    1. the user's own correction          (category_source = "user", never overwritten)
-    2. a merchant/description rule        (confidence 0.95); personal rules from the
-       git-ignored backend/local_rules.json are checked first
-    3. a mapping of the bank's category    (confidence 0.80)
-    4. a fallback from the transaction type (confidence 0.40, flagged for review)
+This module holds the built-in rules, the lowest level of authority:
+    1. the user's correction of one transaction (category_source = "user")
+    2. the user's own rules, stored per user in the database (app/analytics/rules.py)
+    3. the learning model (app/ml/classifier.py)
+    4. these built-in rules:
+       a. a merchant/description rule        (confidence 0.95)
+       b. a mapping of the bank's category    (confidence 0.80)
+       c. a fallback from the transaction type (confidence 0.40, flagged for review)
 
-A machine learning model (app/ml/classifier.py) learns from these labels and
-the user's corrections. It may relabel only rows the rules were unsure about
-(confidence below 0.8), marks them category_source = "model", and never
-touches the user's own choices.
+Nothing personal lives here: the repository is public. Personal knowledge (an
+employer's payroll reference, family names, local shops) is taught through the
+app and stored as the user's rules, private to them.
 """
 
 from __future__ import annotations
 
-import json
 import logging
-import os
 import re
 from dataclasses import dataclass
-from pathlib import Path
 
 log = logging.getLogger(__name__)
 
@@ -139,38 +137,6 @@ MERCHANT_RULES: list[tuple[re.Pattern, str]] = [
     ]
 ]
 
-LOCAL_RULES_DEFAULT = Path(__file__).resolve().parents[2] / "local_rules.json"
-
-
-def load_local_rules(path: str | Path | None = None) -> list[tuple[re.Pattern, str]]:
-    """Personal rules kept out of git (payee names, local shops, your employer's payroll reference).
-
-    File format (backend/local_rules.json, or the path in MMO_LOCAL_RULES):
-        [{"pattern": "my employer payroll ref", "category": "salary"}, ...]
-    Invalid entries are skipped with a warning; an unknown category is never accepted.
-    """
-    target = Path(path or os.environ.get("MMO_LOCAL_RULES") or LOCAL_RULES_DEFAULT)
-    if not target.is_file():
-        return []
-    try:
-        entries = json.loads(target.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        log.warning("Ignoring local rules file %s: %s", target, exc)
-        return []
-    rules: list[tuple[re.Pattern, str]] = []
-    for i, entry in enumerate(entries if isinstance(entries, list) else []):
-        try:
-            pattern, category = entry["pattern"], entry["category"]
-            if category not in CATEGORIES:
-                raise ValueError(f"unknown category {category!r}")
-            rules.append((re.compile(pattern, re.I), category))
-        except (KeyError, TypeError, ValueError, re.error) as exc:
-            log.warning("Skipping local rule %d in %s: %s", i, target, exc)
-    return rules
-
-
-LOCAL_RULES: list[tuple[re.Pattern, str]] = load_local_rules()
-
 # Capitec category -> our category.
 BANK_MAP: dict[str, str] = {
     "groceries": "groceries",
@@ -256,7 +222,7 @@ def categorise(
 
     incoming = amount_cents > 0
     text = f"{description} {merchant or ''}"
-    for pattern, cat in (*LOCAL_RULES, *MERCHANT_RULES):
+    for pattern, cat in MERCHANT_RULES:
         if pattern.search(text):
             if incoming and CATEGORIES[cat].group != "income":
                 if cat == "betting":

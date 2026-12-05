@@ -1,10 +1,20 @@
-import { AlertCircle, Flag, Search, SlidersHorizontal, Sparkles, UserCheck } from "lucide-react";
+import { AlertCircle, BookCheck, Flag, Search, SlidersHorizontal, Sparkles, UserCheck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router";
 import { Sheet } from "../components/Sheet";
 import { Button, Card, ErrorNote, Loading, PageHeader, Query } from "../components/ui";
 import { dateTimeLabel, dayLabel } from "../lib/dates";
 import { rands } from "../lib/money";
-import { PAGE_SIZE, useCategories, useTransaction, useTransactions, useUpdateTransaction, type TransactionFilters } from "../lib/queries";
+import {
+  PAGE_SIZE,
+  useCategories,
+  useCreateRule,
+  useRulePreview,
+  useTransaction,
+  useTransactions,
+  useUpdateTransaction,
+  type TransactionFilters,
+} from "../lib/queries";
 import type { Categories, Transaction, TransactionDetail } from "../lib/types";
 
 function useDebounced<T>(value: T, ms = 300): T {
@@ -89,7 +99,8 @@ export default function Transactions() {
                   <option value="">Anyone</option>
                   <option value="rule">Rules</option>
                   <option value="model">Learning model</option>
-                  <option value="user">You</option>
+                  <option value="user_rule">Your rules</option>
+                  <option value="user">You, one by one</option>
                 </select>
               </label>
               <label>
@@ -192,6 +203,7 @@ function TransactionRow({ t, label, onOpen }: { t: Transaction; label: string; o
             {t.user_flag && <Tag icon={Flag} text={t.user_flag === "suspicious" ? "Suspicious" : "Unfamiliar"} />}
             {t.category_source === "user" && <Tag icon={UserCheck} text="Set by you" />}
             {t.category_source === "model" && <Tag icon={Sparkles} text="Suggested by model" />}
+            {t.category_source === "user_rule" && <Tag icon={BookCheck} text="Your rule" />}
           </span>
         </span>
         <span className={`tabular shrink-0 font-semibold ${incoming ? "text-good" : ""}`}>
@@ -214,6 +226,7 @@ function Tag({ icon: Icon, text }: { icon: typeof Flag; text: string }) {
 
 const SOURCE_TEXT = {
   user: "You chose this category.",
+  user_rule: "Set by one of your rules.",
   rule: "Chosen by the built-in rules.",
   model: "Suggested by the learning model.",
 } as const;
@@ -229,13 +242,90 @@ const FIELD_LABEL: Record<string, string> = {
 
 function TransactionPanel({ id, categories }: { id: string; categories: Categories }) {
   const detail = useTransaction(id);
+  // Which category to offer as a rule after a correction. Kept here because the body below
+  // re-mounts after every save.
+  const [offer, setOffer] = useState<string | null>(null);
   if (detail.isLoading) return <Loading />;
   if (detail.error) return <ErrorNote error={detail.error} onRetry={() => detail.refetch()} />;
   if (!detail.data) return null;
-  return <PanelBody key={detail.data.transaction.id + detail.data.history.length} d={detail.data} categories={categories} />;
+  return (
+    <PanelBody
+      key={detail.data.transaction.id + detail.data.history.length}
+      d={detail.data}
+      categories={categories}
+      offer={offer}
+      setOffer={setOffer}
+    />
+  );
 }
 
-function PanelBody({ d, categories }: { d: TransactionDetail; categories: Categories }) {
+const TRANSFER_QUESTION = "is this a transfer between your own accounts";
+
+/** After a correction: offer to do the same for every other payment to this merchant. */
+function RuleOffer({ t, category, label, onDone }: { t: Transaction; category: string; label: string; onDone: () => void }) {
+  const preview = useRulePreview({ action: "category", category, transaction_id: t.id });
+  const create = useCreateRule();
+  if (create.isSuccess) {
+    return (
+      <p role="status" className="rounded-xl bg-good-soft p-3 text-good">
+        Done. {create.data.changed} other transaction{create.data.changed === 1 ? "" : "s"} now use {label}, and new statements
+        will too. <Link to="/account" className="font-semibold underline underline-offset-4">Manage your rules</Link>
+      </p>
+    );
+  }
+  const n = preview.data?.would_change ?? 0;
+  if (preview.isLoading || preview.error || n === 0) return null;
+  return (
+    <div className="rounded-xl border border-brand bg-brand-soft p-3 text-brand-ink">
+      <p className="font-semibold">
+        Use {label} for the other {n} payment{n === 1 ? "" : "s"} to {t.merchant ?? "this merchant"}?
+      </p>
+      <p className="text-sm">New statements will follow the same rule. You can change or delete it under Your data.</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button onClick={() => create.mutate({ action: "category", category, transaction_id: t.id })} disabled={create.isPending}>
+          Yes, all {n}
+        </Button>
+        <Button variant="quiet" onClick={onDone}>
+          Just this one
+        </Button>
+      </div>
+      {create.error && <div className="mt-2"><ErrorNote error={create.error} /></div>}
+    </div>
+  );
+}
+
+/** "Is this one of your own accounts?" The answer becomes a rule for every transfer with this party. */
+function TransferQuestion({ t }: { t: Transaction }) {
+  const create = useCreateRule();
+  const name = t.merchant ?? "this account";
+  return (
+    <div className="rounded-xl border border-line p-3">
+      <p className="font-semibold">Is {name} one of your own accounts?</p>
+      <p className="text-sm text-muted">Your answer applies to every transfer with {name}, now and in future statements.</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button variant="quiet" disabled={create.isPending} onClick={() => create.mutate({ action: "own_account", transaction_id: t.id, direction: "any" })}>
+          Yes, it's mine
+        </Button>
+        <Button variant="quiet" disabled={create.isPending} onClick={() => create.mutate({ action: "not_own_account", transaction_id: t.id, direction: "any" })}>
+          No, someone else
+        </Button>
+      </div>
+      {create.error && <div className="mt-2"><ErrorNote error={create.error} /></div>}
+    </div>
+  );
+}
+
+function PanelBody({
+  d,
+  categories,
+  offer,
+  setOffer,
+}: {
+  d: TransactionDetail;
+  categories: Categories;
+  offer: string | null;
+  setOffer: (c: string | null) => void;
+}) {
   const t = d.transaction;
   const update = useUpdateTransaction();
   const [note, setNote] = useState(t.user_note ?? "");
@@ -268,7 +358,15 @@ function PanelBody({ d, categories }: { d: TransactionDetail; categories: Catego
 
       <label className="block">
         <span className="font-semibold">Category</span>
-        <select className={`${field} mt-1`} value={t.category ?? ""} onChange={(e) => save({ category: e.target.value })} disabled={update.isPending}>
+        <select
+          className={`${field} mt-1`}
+          value={t.category ?? ""}
+          onChange={(e) => {
+            save({ category: e.target.value });
+            setOffer(e.target.value);
+          }}
+          disabled={update.isPending}
+        >
           {!t.category && <option value="">Uncategorised</option>}
           <CategoryOptions c={categories} />
         </select>
@@ -277,6 +375,11 @@ function PanelBody({ d, categories }: { d: TransactionDetail; categories: Catego
           {confidence} Your choice is never overwritten.
         </span>
       </label>
+
+      {offer && offer === t.category && t.category_source === "user" && (
+        <RuleOffer t={t} category={offer} label={labelFor(categories, offer)} onDone={() => setOffer(null)} />
+      )}
+      {t.review_reasons.some((r) => r.includes(TRANSFER_QUESTION)) && <TransferQuestion t={t} />}
 
       <label className="flex min-h-11 items-start gap-3">
         <input
@@ -370,7 +473,8 @@ function PanelBody({ d, categories }: { d: TransactionDetail; categories: Catego
 function show(v: unknown, field: string, categories: Categories): string {
   if (v === null || v === undefined || v === "") return "none";
   if (field === "category") return labelFor(categories, String(v));
-  if (field === "category_source") return { user: "you", rule: "rules", model: "learning model" }[String(v)] ?? String(v);
+  if (field === "category_source")
+    return { user: "you", rule: "built-in rules", model: "learning model", user_rule: "your rule" }[String(v)] ?? String(v);
   if (typeof v === "boolean") return v ? "yes" : "no";
   return String(v);
 }

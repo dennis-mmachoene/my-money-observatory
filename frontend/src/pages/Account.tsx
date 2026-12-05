@@ -1,10 +1,10 @@
-import { Download, LogOut, Trash2 } from "lucide-react";
+import { BookCheck, Download, LogOut, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { Button, Card, ErrorNote, PageHeader, Query, QuestionCard } from "../components/ui";
 import { download } from "../lib/api";
 import { useAuth } from "../lib/useAuth";
 import { dateTimeLabel } from "../lib/dates";
-import { useAccount, useAudit, useDeleteAll } from "../lib/queries";
+import { useAccount, useAudit, useDeleteAll, useDeleteRule, useRules } from "../lib/queries";
 
 const PHRASE = "delete all my data";
 
@@ -17,6 +17,7 @@ const TABLE_LABEL: Record<string, string> = {
   audit_log: "Change history entries",
   ml_model_runs: "Model training runs",
   anomaly_feedback: "Unusual-item choices",
+  user_rules: "Your rules",
 };
 
 const ACTION_LABEL: Record<string, string> = {
@@ -25,6 +26,18 @@ const ACTION_LABEL: Record<string, string> = {
   feedback: "Gave feedback on an unusual item",
   ml_recategorise: "Learning model re-categorised transactions",
 };
+
+const RULE_ACTION_LABEL: Record<string, string> = {
+  create: "Created a rule",
+  update: "Changed a rule",
+  delete: "Deleted a rule",
+  import: "Imported your old rules file",
+};
+
+function auditLabel(entity: string, action: string): string {
+  if (entity === "rule") return RULE_ACTION_LABEL[action] ?? "Changed your rules";
+  return ACTION_LABEL[action] ?? action;
+}
 
 export default function Account() {
   const auth = useAuth();
@@ -48,6 +61,7 @@ export default function Account() {
             </QuestionCard>
           )}
         </Query>
+        <RulesCard />
         <ExportCard />
         <AuditCard />
         <DeleteCard />
@@ -58,6 +72,51 @@ export default function Account() {
         )}
       </div>
     </>
+  );
+}
+
+function RulesCard() {
+  const rules = useRules();
+  const remove = useDeleteRule();
+  return (
+    <QuestionCard
+      question="What have you taught the app?"
+      answer="Your rules apply to every past and future transaction that matches. A correction you make to one transaction still wins. Delete a rule and those transactions go back to the built-in rules."
+    >
+      <Query q={rules}>
+        {(r) =>
+          r.rules.length === 0 ? (
+            <p className="text-muted">
+              No rules yet. When you correct a transaction, the app offers to do the same for every payment like it.
+            </p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {r.rules.map((rule) => (
+                <li key={rule.id} className="flex items-start gap-3 py-2.5">
+                  <BookCheck aria-hidden className="mt-0.5 shrink-0 text-brand" size={18} />
+                  <span className="min-w-0 flex-1">
+                    {rule.description}
+                    <span className="block text-sm text-muted">
+                      {rule.transactions.toLocaleString("en-ZA")} transaction{rule.transactions === 1 ? "" : "s"}
+                      {rule.source === "imported" ? ", imported from your old rules file" : ""}
+                    </span>
+                  </span>
+                  <button
+                    onClick={() => remove.mutate(rule.id)}
+                    disabled={remove.isPending}
+                    aria-label={`Delete rule: ${rule.description}`}
+                    className="grid size-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-concern-soft hover:text-concern"
+                  >
+                    <X aria-hidden size={18} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )
+        }
+      </Query>
+      {remove.error && <div className="mt-3"><ErrorNote error={remove.error} /></div>}
+    </QuestionCard>
   );
 }
 
@@ -105,7 +164,7 @@ function AuditCard() {
               <ul className="divide-y divide-line">
                 {a.items.map((i) => (
                   <li key={i.id} className="flex flex-wrap justify-between gap-2 py-2">
-                    <span>{ACTION_LABEL[i.action] ?? i.action}</span>
+                    <span>{auditLabel(i.entity, i.action)}</span>
                     <span className="text-sm text-muted">{dateTimeLabel(i.at)}</span>
                   </li>
                 ))}

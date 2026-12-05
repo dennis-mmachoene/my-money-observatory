@@ -1,47 +1,62 @@
 # Database setup
 
-## Local development
+The app runs on **Supabase Postgres only**. There is no SQLite: your laptop and a deployed server both
+talk to your Supabase database. Tests use a separate throwaway Postgres and never touch Supabase.
 
-Nothing to set up. The default `MMO_DATABASE_URL=sqlite:///./mmo_dev.db` creates a local file, and the
-API creates its tables on start.
+## Supabase (one time)
 
-## Supabase
-
-1. **Create the project** in the Supabase dashboard. Note the project URL
-   (`https://<project-ref>.supabase.co`).
-2. **Encrypt connections.** In **Database > Settings**, turn on **Enforce SSL on incoming connections**.
-3. **Connection string.** In **Connect**, copy the session pooler string and add `?sslmode=require`:
-   `MMO_DATABASE_URL=postgresql+psycopg://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require`
-4. **Apply the migrations** from your computer, in `backend/` with that URL in `.env`:
+1. **Project.** Create it in the Supabase dashboard and note the project URL
+   (`https://<project-ref>.supabase.co`). Supabase has no South African region; West EU (Ireland) is close.
+2. **Encrypted connections only.** In **Database > Settings**, turn on **Enforce SSL on incoming
+   connections**. (The API also adds `sslmode=require` to any remote URL and refuses weaker settings.)
+3. **Switch off the Data API.** In the dashboard's Data API settings, turn it off. The browser only uses
+   Supabase for sign-in; all data goes through this app's API. The migrations also lock every table
+   (see below), so data stays private even if this step is missed.
+4. **Connection string.** In **Connect > Session pooler**, copy the string, change the start to
+   `postgresql+psycopg://`, and put it in `backend/.env` as `MMO_DATABASE_URL`. The transaction pooler
+   (port 6543) also works; the app detects it and adjusts.
+5. **Create the tables**, from `backend/` with the virtual environment active:
 
    ```bash
    python -m scripts.migrate --status   # shows what will run
-   python -m scripts.migrate            # creates tables, indexes and row level security
+   python -m scripts.migrate            # creates tables, indexes and the lockdown
    ```
 
-5. **Sign-in keys.** In **Project Settings > JWT Keys**, make sure the project uses the new signing
-   keys (an ECC or RSA key is "Current"). Set `MMO_SUPABASE_URL=https://<project-ref>.supabase.co`. The
-   API finds the public keys from that URL by itself. No secret needs copying.
-6. **Production mode.** Set `MMO_ENVIRONMENT=production` and `MMO_CORS_ORIGINS` to your site address on
-   the server. The API then checks its own settings and refuses to start if anything is unsafe
-   (see SECURITY.md), and it never creates tables by itself.
+6. **Sign-in keys.** In **Project Settings > JWT Keys**, make sure an ECC or RSA key is "Current". Set
+   `MMO_SUPABASE_URL=https://<project-ref>.supabase.co`. No secret needs copying.
+7. **Production.** Set `MMO_ENVIRONMENT=production` and `MMO_CORS_ORIGINS` on the server. The API checks
+   its own settings at startup and refuses to start if anything is unsafe (see SECURITY.md).
+
+The API never creates tables itself. At startup it checks that every migration has been applied and
+refuses to start otherwise, naming what is missing.
+
+## The lockdown
+
+Only the API talks to the database, connecting as the table owner (owners bypass row level security).
+Migration `003` therefore leaves row level security **on with no policies** for every table, and removes
+every privilege from Supabase's public roles (`anon`, `authenticated`). A leaked browser key, or the Data
+API left on, reads nothing. CI proves this against simulated Supabase roles.
 
 ## Migrations
 
-Schema changes are numbered SQL files in `backend/migrations/` (`001_initial.sql`, `002_ml.sql`, ...).
-`python -m scripts.migrate` applies, in order, every file not yet applied, and records each one with a
-checksum in the `schema_migrations` table. Each file runs in one transaction with its record, so a
-failure changes nothing.
+Schema changes are numbered SQL files in `backend/migrations/` (`001_initial.sql`, `002_ml.sql`,
+`003_rules_and_lockdown.sql`, ...). `python -m scripts.migrate` applies, in order, every file not yet
+applied and records each with a checksum in `schema_migrations`. Each file runs in one transaction with
+its record: if it fails, the runner says which file and why, and nothing from it is kept.
 
 To change the schema:
 
 1. Change `backend/app/models.py`.
 2. Run `python -m scripts.dump_schema` to print the matching Postgres DDL.
-3. Put the new parts in the next numbered file, with row level security for any new table.
+3. Put the new parts in the next numbered file. New tables get row level security and the lockdown.
 4. Never edit a file that has been applied. The runner stops if it sees one changed.
 
-CI applies every migration to an empty Postgres schema and checks the result matches the models
-column for column, with row level security on every table.
-
 We use this small runner instead of Alembic on purpose: the migrations are plain SQL you can read and
-run in the Supabase editor if ever needed, and the runner is about 100 lines with no extra dependency.
+run in the Supabase editor if ever needed, and the runner has no extra dependency.
+
+## Tests
+
+Database tests need a throwaway Postgres named in `MMO_TEST_DATABASE_URL`; CI provides one for every
+job. Without it, those tests are skipped and the rest still run. The test setup drops and recreates
+tables, so it refuses any URL with a Supabase host or a database name without "test", and it never
+reads `backend/.env`.

@@ -9,6 +9,8 @@ from app.config import get_settings
 from app.main import app
 from tests.helpers import capitec_csv, capitec_pdf
 
+pytestmark = pytest.mark.usefixtures("db")
+
 # Generated per run so no secret-looking text is stored in the repository.
 SECRET = secrets.token_urlsafe(32)
 WRONG_SECRET = secrets.token_urlsafe(32)

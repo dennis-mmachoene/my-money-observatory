@@ -10,6 +10,7 @@ from sqlalchemy import desc, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.analytics.categories import CATEGORIES, categorise
+from app.analytics.rules import CATEGORY_QUESTIONS, TRANSFER_QUESTIONS, settle
 from app.api.auth import CurrentUser, get_current_user
 from app.db import get_session
 from app.models import AuditLog, ImportRecord, Transaction, TransactionSource
@@ -31,6 +32,7 @@ class TransactionOut(BaseModel):
     category: str | None
     category_source: str | None
     category_confidence: float | None
+    rule_id: str | None
     user_note: str | None
     user_flag: str | None
     is_fee: bool
@@ -54,6 +56,7 @@ class TransactionOut(BaseModel):
             category=t.category,
             category_source=t.category_source,
             category_confidence=t.category_confidence,
+            rule_id=t.rule_id,
             user_note=t.user_note,
             user_flag=t.user_flag,
             is_fee=t.is_fee,
@@ -78,7 +81,7 @@ def list_transactions(
     direction: str | None = Query(None, pattern="^(in|out)$"),
     needs_review: bool | None = None,
     flagged: bool | None = Query(None, description="Only rows you flagged (true) or not flagged (false)"),
-    category_source: str | None = Query(None, pattern="^(rule|model|user)$"),
+    category_source: str | None = Query(None, pattern="^(rule|model|user_rule|user)$"),
     limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
     user: CurrentUser = Depends(get_current_user),
@@ -180,17 +183,6 @@ class TransactionUpdate(BaseModel):
 
 AUDITED = ("category", "category_source", "is_internal_transfer", "user_note", "user_flag", "needs_review")
 
-# Review reasons that a user's own answer settles. Others (such as a possible duplicate) stay.
-CATEGORY_QUESTIONS = ("Category could not be worked out", "category suggested by the learning model")
-TRANSFER_QUESTIONS = ("is this a transfer between your own accounts",)
-
-
-def _settle(tx: Transaction, questions: tuple[str, ...]) -> None:
-    remaining = [r for r in (tx.review_reasons or []) if not any(q in r for q in questions)]
-    if remaining != (tx.review_reasons or []):
-        tx.review_reasons = remaining
-        tx.needs_review = bool(remaining)
-
 
 @router.patch("/{transaction_id}")
 def update_transaction(
@@ -205,14 +197,16 @@ def update_transaction(
         if body.category not in CATEGORIES:
             raise HTTPException(400, f"Unknown category '{body.category}'")
         tx.category, tx.category_source, tx.category_confidence = body.category, "user", 1.0
-        _settle(tx, CATEGORY_QUESTIONS)
+        tx.rule_id = None  # a one-off correction now governs this row, not a rule
+        settle(tx, CATEGORY_QUESTIONS)
     if body.is_internal_transfer is not None:
-        _settle(tx, TRANSFER_QUESTIONS)  # answering the question settles it, whichever way
+        settle(tx, TRANSFER_QUESTIONS)  # answering the question settles it, whichever way
     if body.is_internal_transfer is not None and body.is_internal_transfer != tx.is_internal_transfer:
         tx.is_internal_transfer = body.is_internal_transfer
+        tx.rule_id = None
         if body.is_internal_transfer:
             tx.category, tx.category_source, tx.category_confidence = "internal_transfer", "user", 1.0
-            _settle(tx, CATEGORY_QUESTIONS)
+            settle(tx, CATEGORY_QUESTIONS)
         elif tx.category == "internal_transfer" and body.category is None:
             # No longer a move between own accounts: let the rules pick a category again.
             result = categorise(

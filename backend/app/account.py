@@ -30,12 +30,13 @@ from app.models import (
     PossibleDuplicate,
     Transaction,
     TransactionSource,
+    UserRule,
 )
 
 log = logging.getLogger(__name__)
 
 # Order matters for deletion: children before parents.
-OWNED_TABLES = [PossibleDuplicate, Transaction, ImportRecord, Account, ModelRun, AnomalyFeedback, AuditLog]
+OWNED_TABLES = [PossibleDuplicate, Transaction, ImportRecord, Account, UserRule, ModelRun, AnomalyFeedback, AuditLog]
 DELETE_CONFIRMATION = "delete all my data"
 
 

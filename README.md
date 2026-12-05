@@ -26,39 +26,40 @@ analytics, machine learning insights and plain-English explanations of how your 
 
 - A mobile-first web app: every chart answers a question in plain words and can be read as a table.
 
-## Run it locally (Windows, PowerShell)
+## Run it locally
 
-```powershell
+You need Python 3.11 or newer, Node 20 or newer, and a Supabase project (free tier is fine). The app
+uses your Supabase database even on your laptop; there is no SQLite. Set-up steps for Supabase are in
+[docs/DATABASE.md](docs/DATABASE.md).
+
+```bash
 cd backend
 python -m venv .venv
-.venv\Scripts\Activate.ps1
+source .venv/Scripts/activate        # Windows Git Bash; PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
-copy .env.example .env
+cp .env.example .env                  # then put your Supabase connection string in it
 
-# run the tests
-pytest
-
-# import your statements into a local database
-python -m scripts.import_statements ..\*.csv ..\*.pdf
-
-# start the API, then open http://127.0.0.1:8000/docs
-uvicorn app.main:app --reload
+python -m scripts.migrate             # create the tables in Supabase (once, and after updates)
+uvicorn app.main:app --reload         # the API, on http://127.0.0.1:8000
 ```
 
-Then start the web app in a second window and open http://localhost:5173 (details in
+In a second window, start the web app and open http://localhost:5173 (details in
 [docs/FRONTEND.md](docs/FRONTEND.md)):
 
-```powershell
+```bash
 cd frontend
 npm ci
 npm run dev
 ```
 
-To check the pipeline against your own statements (never runs in CI):
+Add statements from the app's "Add statements" screen, or in bulk from the command line:
 
-```powershell
-$env:MMO_REAL_DATA_DIR="C:\path\to\your\statements"; pytest -m realdata
+```bash
+python -m scripts.import_statements ../data/*.csv ../data/*.pdf --user YOUR_SUPABASE_USER_ID
 ```
+
+Tests: `pytest` runs everything that needs no database. Database tests need a throwaway Postgres in
+`MMO_TEST_DATABASE_URL` (CI provides one); they never touch Supabase.
 
 ## Docs
 

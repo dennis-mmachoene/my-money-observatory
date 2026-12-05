@@ -9,15 +9,27 @@ on:
 permissions:
   contents: read
 
+# Every job runs the whole suite against a throwaway Postgres (the app is Postgres only).
 jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
       matrix:
         python-version: ["3.11", "3.12", "3.13"]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mmo_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     defaults:
       run:
         working-directory: backend
+    env:
+      MMO_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/mmo_test
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -34,8 +46,9 @@ jobs:
       - name: Tests
         run: pytest
 
+  # Kept under this name because main's branch rule requires a check called "postgres".
+  # It runs the newest Python (3.14), which the maintainer uses locally.
   postgres:
-    # Proves the schema and loader work on real Postgres, not just SQLite.
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -49,15 +62,15 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    env:
+      MMO_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/mmo_test
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.14"
           cache: pip
           cache-dependency-path: backend/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
-      - name: Tests against Postgres
-        env:
-          MMO_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/mmo_test
+      - name: Tests on Python 3.14
         run: pytest
