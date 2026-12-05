@@ -1,0 +1,456 @@
+{
+ "months": [
+  {
+   "month": "2024-01",
+   "partial": false,
+   "days_with_data": 31,
+   "income": 1964767,
+   "income_by_category": {
+    "salary": 1964767
+   },
+   "refunds": 0,
+   "spending": 247762,
+   "spending_by_group": {
+    "essential": 176403,
+    "obligation": 0,
+    "discretionary": 30984,
+    "unclear": 39270,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1717005,
+   "estimated_savings_rate_pct": 87.4,
+   "balance_change": 1717005,
+   "transactions": 15
+  },
+  {
+   "month": "2024-02",
+   "partial": false,
+   "days_with_data": 29,
+   "income": 1986729,
+   "income_by_category": {
+    "salary": 1986729
+   },
+   "refunds": 0,
+   "spending": 253099,
+   "spending_by_group": {
+    "essential": 176478,
+    "obligation": 0,
+    "discretionary": 30065,
+    "unclear": 45451,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1733630,
+   "estimated_savings_rate_pct": 87.3,
+   "balance_change": 1733630,
+   "transactions": 15
+  },
+  {
+   "month": "2024-03",
+   "partial": false,
+   "days_with_data": 31,
+   "income": 2015421,
+   "income_by_category": {
+    "salary": 2015421
+   },
+   "refunds": 0,
+   "spending": 281888,
+   "spending_by_group": {
+    "essential": 211119,
+    "obligation": 0,
+    "discretionary": 31106,
+    "unclear": 38558,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1733533,
+   "estimated_savings_rate_pct": 86.0,
+   "balance_change": 1733533,
+   "transactions": 15
+  },
+  {
+   "month": "2024-04",
+   "partial": false,
+   "days_with_data": 30,
+   "income": 2063225,
+   "income_by_category": {
+    "salary": 2063225
+   },
+   "refunds": 0,
+   "spending": 262871,
+   "spending_by_group": {
+    "essential": 190946,
+    "obligation": 0,
+    "discretionary": 33226,
+    "unclear": 37594,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1800354,
+   "estimated_savings_rate_pct": 87.3,
+   "balance_change": 1800354,
+   "transactions": 15
+  },
+  {
+   "month": "2024-05",
+   "partial": false,
+   "days_with_data": 31,
+   "income": 2036080,
+   "income_by_category": {
+    "salary": 2036080
+   },
+   "refunds": 0,
+   "spending": 273013,
+   "spending_by_group": {
+    "essential": 191219,
+    "obligation": 0,
+    "discretionary": 39030,
+    "unclear": 41659,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1763067,
+   "estimated_savings_rate_pct": 86.6,
+   "balance_change": 1763067,
+   "transactions": 15
+  },
+  {
+   "month": "2024-06",
+   "partial": false,
+   "days_with_data": 30,
+   "income": 2014885,
+   "income_by_category": {
+    "salary": 2014885
+   },
+   "refunds": 0,
+   "spending": 299945,
+   "spending_by_group": {
+    "essential": 216709,
+    "obligation": 0,
+    "discretionary": 39079,
+    "unclear": 43052,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1714940,
+   "estimated_savings_rate_pct": 85.1,
+   "balance_change": 1714940,
+   "transactions": 15
+  },
+  {
+   "month": "2024-07",
+   "partial": false,
+   "days_with_data": 31,
+   "income": 1930397,
+   "income_by_category": {
+    "salary": 1930397
+   },
+   "refunds": 0,
+   "spending": 284880,
+   "spending_by_group": {
+    "essential": 198439,
+    "obligation": 0,
+    "discretionary": 43282,
+    "unclear": 42054,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1645517,
+   "estimated_savings_rate_pct": 85.2,
+   "balance_change": 1645517,
+   "transactions": 15
+  },
+  {
+   "month": "2024-08",
+   "partial": false,
+   "days_with_data": 31,
+   "income": 2018874,
+   "income_by_category": {
+    "salary": 2018874
+   },
+   "refunds": 0,
+   "spending": 314067,
+   "spending_by_group": {
+    "essential": 232830,
+    "obligation": 0,
+    "discretionary": 39559,
+    "unclear": 40573,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1704807,
+   "estimated_savings_rate_pct": 84.4,
+   "balance_change": 1704807,
+   "transactions": 15
+  },
+  {
+   "month": "2024-09",
+   "partial": false,
+   "days_with_data": 30,
+   "income": 2029426,
+   "income_by_category": {
+    "salary": 2029426
+   },
+   "refunds": 0,
+   "spending": 294495,
+   "spending_by_group": {
+    "essential": 219417,
+    "obligation": 0,
+    "discretionary": 34195,
+    "unclear": 39778,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1734931,
+   "estimated_savings_rate_pct": 85.5,
+   "balance_change": 1734931,
+   "transactions": 15
+  },
+  {
+   "month": "2024-10",
+   "partial": false,
+   "days_with_data": 31,
+   "income": 1923419,
+   "income_by_category": {
+    "salary": 1923419
+   },
+   "refunds": 0,
+   "spending": 249497,
+   "spending_by_group": {
+    "essential": 168166,
+    "obligation": 0,
+    "discretionary": 41048,
+    "unclear": 39178,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1673922,
+   "estimated_savings_rate_pct": 87.0,
+   "balance_change": 1673922,
+   "transactions": 15
+  },
+  {
+   "month": "2024-11",
+   "partial": false,
+   "days_with_data": 30,
+   "income": 2009888,
+   "income_by_category": {
+    "salary": 2009888
+   },
+   "refunds": 0,
+   "spending": 317147,
+   "spending_by_group": {
+    "essential": 233802,
+    "obligation": 0,
+    "discretionary": 35189,
+    "unclear": 47051,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1692741,
+   "estimated_savings_rate_pct": 84.2,
+   "balance_change": 1692741,
+   "transactions": 15
+  },
+  {
+   "month": "2024-12",
+   "partial": false,
+   "days_with_data": 31,
+   "income": 1930184,
+   "income_by_category": {
+    "salary": 1930184
+   },
+   "refunds": 0,
+   "spending": 240825,
+   "spending_by_group": {
+    "essential": 165059,
+    "obligation": 0,
+    "discretionary": 36122,
+    "unclear": 38539,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1689359,
+   "estimated_savings_rate_pct": 87.5,
+   "balance_change": 1689359,
+   "transactions": 15
+  },
+  {
+   "month": "2025-01",
+   "partial": false,
+   "days_with_data": 31,
+   "income": 1973851,
+   "income_by_category": {
+    "salary": 1973851
+   },
+   "refunds": 0,
+   "spending": 313269,
+   "spending_by_group": {
+    "essential": 229018,
+    "obligation": 0,
+    "discretionary": 41425,
+    "unclear": 41721,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1660582,
+   "estimated_savings_rate_pct": 84.1,
+   "balance_change": 1660582,
+   "transactions": 15
+  },
+  {
+   "month": "2025-02",
+   "partial": false,
+   "days_with_data": 28,
+   "income": 2055994,
+   "income_by_category": {
+    "salary": 2055994
+   },
+   "refunds": 0,
+   "spending": 291185,
+   "spending_by_group": {
+    "essential": 218550,
+    "obligation": 0,
+    "discretionary": 34753,
+    "unclear": 36777,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1764809,
+   "estimated_savings_rate_pct": 85.8,
+   "balance_change": 1764809,
+   "transactions": 15
+  },
+  {
+   "month": "2025-03",
+   "partial": false,
+   "days_with_data": 31,
+   "income": 1941753,
+   "income_by_category": {
+    "salary": 1941753
+   },
+   "refunds": 0,
+   "spending": 210579,
+   "spending_by_group": {
+    "essential": 142206,
+    "obligation": 0,
+    "discretionary": 28933,
+    "unclear": 38335,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1731174,
+   "estimated_savings_rate_pct": 89.2,
+   "balance_change": 1731174,
+   "transactions": 15
+  },
+  {
+   "month": "2025-04",
+   "partial": false,
+   "days_with_data": 30,
+   "income": 2074866,
+   "income_by_category": {
+    "salary": 2074866
+   },
+   "refunds": 0,
+   "spending": 254393,
+   "spending_by_group": {
+    "essential": 174491,
+    "obligation": 0,
+    "discretionary": 31744,
+    "unclear": 47053,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1820473,
+   "estimated_savings_rate_pct": 87.7,
+   "balance_change": 1820473,
+   "transactions": 15
+  },
+  {
+   "month": "2025-05",
+   "partial": false,
+   "days_with_data": 31,
+   "income": 1993198,
+   "income_by_category": {
+    "salary": 1993198
+   },
+   "refunds": 0,
+   "spending": 693112,
+   "spending_by_group": {
+    "essential": 616876,
+    "obligation": 0,
+    "discretionary": 33189,
+    "unclear": 41942,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1300086,
+   "estimated_savings_rate_pct": 65.2,
+   "balance_change": 1300086,
+   "transactions": 15
+  },
+  {
+   "month": "2025-06",
+   "partial": true,
+   "days_with_data": 28,
+   "income": 1904619,
+   "income_by_category": {
+    "salary": 1904619
+   },
+   "refunds": 0,
+   "spending": 287478,
+   "spending_by_group": {
+    "essential": 206760,
+    "obligation": 0,
+    "discretionary": 32562,
+    "unclear": 47051,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1617141,
+   "estimated_savings_rate_pct": 84.9,
+   "balance_change": 1617141,
+   "transactions": 15
+  }
+ ],
+ "explanation": "Each month shows money in, money spent, and what was left. Months marked partial are not fully covered by your statements, so compare them with care.",
+ "disclaimer": "Educational analysis only. Not financial, investment or tax advice. Estimates are labelled as such."
+}

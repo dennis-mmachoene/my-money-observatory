@@ -1,0 +1,70 @@
+{
+ "total": 270,
+ "items": [
+  {
+   "id": "c3f4f908-6fdf-4f06-b3d7-e287a7dfe431",
+   "posting_date": "2025-06-28",
+   "transaction_at": "2025-06-28T10:00:00",
+   "description": "SMS Notification Fee: 1 notification(s)",
+   "merchant": null,
+   "amount_cents": -35,
+   "balance_cents": 30598071,
+   "direction": "out",
+   "tx_type": "fee",
+   "bank_category": "Fees",
+   "category": "bank_fees",
+   "category_source": "rule",
+   "category_confidence": 0.99,
+   "user_note": null,
+   "user_flag": null,
+   "is_fee": true,
+   "is_internal_transfer": false,
+   "needs_review": false,
+   "review_reasons": []
+  },
+  {
+   "id": "0a690bcb-9bd5-4433-9871-e3b90e4c7d02",
+   "posting_date": "2025-06-26",
+   "transaction_at": "2025-06-26T10:00:00",
+   "description": "Card Purchase: Zandi Spaza (Card 1234)",
+   "merchant": "Zandi Spaza",
+   "amount_cents": -8180,
+   "balance_cents": 30598106,
+   "direction": "out",
+   "tx_type": "card_purchase",
+   "bank_category": null,
+   "category": "uncategorised",
+   "category_source": "rule",
+   "category_confidence": 0.4,
+   "user_note": null,
+   "user_flag": null,
+   "is_fee": false,
+   "is_internal_transfer": false,
+   "needs_review": true,
+   "review_reasons": [
+    "Category could not be worked out with confidence."
+   ]
+  },
+  {
+   "id": "1b7ba51f-33d5-4b82-aab8-eab79e298699",
+   "posting_date": "2025-06-24",
+   "transaction_at": "2025-06-24T10:00:00",
+   "description": "Pick n Pay Pretoria (Card 1234)",
+   "merchant": "Pick n Pay Pretoria",
+   "amount_cents": -51727,
+   "balance_cents": 30606286,
+   "direction": "out",
+   "tx_type": "card_purchase",
+   "bank_category": "Groceries",
+   "category": "groceries",
+   "category_source": "rule",
+   "category_confidence": 0.8,
+   "user_note": null,
+   "user_flag": null,
+   "is_fee": false,
+   "is_internal_transfer": false,
+   "needs_review": false,
+   "review_reasons": []
+  }
+ ]
+}

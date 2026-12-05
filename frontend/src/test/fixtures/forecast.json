@@ -1,0 +1,104 @@
+{
+ "available": true,
+ "method": "Time series: candidates compared by backtest; range from real backtest errors",
+ "history_months": 17,
+ "history_from": "2024-01",
+ "history_to": "2025-05",
+ "months": [
+  "2025-06",
+  "2025-07",
+  "2025-08"
+ ],
+ "income": {
+  "method": "ets",
+  "method_name": "exponential smoothing with a damped trend",
+  "beats_simple_baseline_by_pct": 1,
+  "average_backtest_error": 45579,
+  "error_as_pct_of_typical_month": 2,
+  "range_reliable": false,
+  "candidate_errors": {
+   "naive": 64664,
+   "mean6": 45952,
+   "ets": 45579
+  },
+  "forecast": [
+   {
+    "month": "2025-06",
+    "expected": 1994066,
+    "low": 1943288,
+    "high": 2086551
+   },
+   {
+    "month": "2025-07",
+    "expected": 1993941,
+    "low": 1957033,
+    "high": 2081262
+   },
+   {
+    "month": "2025-08",
+    "expected": 1993837,
+    "low": 1946134,
+    "high": 2085354
+   }
+  ]
+ },
+ "spending": {
+  "method": "mean6",
+  "method_name": "average of the last six months",
+  "beats_simple_baseline_by_pct": null,
+  "average_backtest_error": 98676,
+  "error_as_pct_of_typical_month": 31,
+  "range_reliable": true,
+  "candidate_errors": {
+   "naive": 114853,
+   "mean6": 98676,
+   "ets": 98945
+  },
+  "forecast": [
+   {
+    "month": "2025-06",
+    "expected": 333894,
+    "low": 281380,
+    "high": 372012
+   },
+   {
+    "month": "2025-07",
+    "expected": 333894,
+    "low": 285488,
+    "high": 416037
+   },
+   {
+    "month": "2025-08",
+    "expected": 333894,
+    "low": 281403,
+    "high": 440465
+   }
+  ]
+ },
+ "estimated_surplus": {
+  "method_name": "income forecast minus spending forecast",
+  "range_reliable": false,
+  "forecast": [
+   {
+    "month": "2025-06",
+    "expected": 1660172,
+    "low": 1474551,
+    "high": 1757286
+   },
+   {
+    "month": "2025-07",
+    "expected": 1660047,
+    "low": 1443758,
+    "high": 1758523
+   },
+   {
+    "month": "2025-08",
+    "expected": 1659944,
+    "low": 1257872,
+    "high": 1776535
+   }
+  ]
+ },
+ "explanation": "Income for 2025-06 is expected around R19 940.66 (likely between R19 432.88 and R20 865.51), using exponential smoothing with a damped trend. In testing it was 1% more accurate than the best simple method. Spending for 2025-06 is expected around R3 338.94 (likely between R2 813.80 and R3 720.12), using average of the last six months. The more advanced models did not beat this simple method in testing, so it is used. That leaves an estimated surplus of R16 601.72 (between R14 745.51 and R17 572.86). The range is where about 8 in 10 outcomes fell when this was tested on past months. It is an estimate, not a promise. There were few past months to test on, so treat the ranges as rough.",
+ "disclaimer": "Educational analysis only. Not financial, investment or tax advice. Forecasts and model outputs are estimates and can be wrong."
+}

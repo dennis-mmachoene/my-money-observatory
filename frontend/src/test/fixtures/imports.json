@@ -1,0 +1,20 @@
+[
+ {
+  "id": "5bb200d3-2faf-4059-b715-d28b0980c74e",
+  "filename": "h.csv",
+  "source_type": "csv",
+  "status": "completed",
+  "period_start": "2024-01-01",
+  "period_end": "2025-06-28",
+  "rows_extracted": 270,
+  "rows_inserted": 270,
+  "rows_duplicate": 0,
+  "rows_enriched": 0,
+  "rows_skipped": 0,
+  "rows_possible_duplicate": 0,
+  "rows_needing_review": 36,
+  "warnings": [],
+  "error": null,
+  "created_at": "2026-12-05T15:57:10.258656"
+ }
+]

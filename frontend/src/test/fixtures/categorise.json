@@ -1,0 +1,23 @@
+{
+ "available": true,
+ "method": "Machine learning: logistic regression on text and transaction features",
+ "status": "accepted",
+ "accepted": true,
+ "verdict": "It beat the baseline and met the quality bar.",
+ "metrics": {
+  "holdout_rows": 47,
+  "accuracy": 1.0,
+  "macro_f1": 1.0,
+  "baseline_accuracy": 0.298,
+  "baseline": "always guess 'bank_fees'",
+  "training_rows": 234,
+  "your_corrections_used": 0,
+  "categories_learned": 6,
+  "categories_too_rare": {}
+ },
+ "dry_run": true,
+ "changed": 0,
+ "changes": [],
+ "explanation": "The model was trusted. On transactions it had not seen, it picked the right category 100% of the time, against 30% for the simple baseline. Most of what it learned from comes from the rules, so this score partly measures how well it copies them. Correct at least 100 transactions and it can be tested on your own choices. It would change 0 transactions the rules were unsure about, and marked each one for your review. Categories you set yourself are never changed.",
+ "disclaimer": "Educational analysis only. Not financial, investment or tax advice. Forecasts and model outputs are estimates and can be wrong."
+}

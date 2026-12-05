@@ -11,7 +11,7 @@ on its own branch, opened as a pull request with `gh pr create`, and merged with
 | 2 | `phase-2-analytics` | Financial intelligence engine (deterministic numbers) and rule-based categories | Done |
 | 3 | `phase-3-ml` | Machine learning service: classifier, anomalies, clusters, recurring, forecasts | Done |
 | 4 | `phase-4-security` | Supabase sign-in checks, migration runner, rate limits, audit trail, export and account deletion | Done |
-| 5 | `phase-5-frontend` | React observatory: dashboard, six observatories, transaction explorer | Planned |
+| 5 | `phase-5-frontend` | React observatory: dashboard, six observatories, transaction explorer | Done |
 | 6 | `phase-6-analyst` | Claude conversational analyst with tool calling and conversation memory | Planned |
 | 7 | `phase-7-production` | Deployment (no Docker), monitoring, backups, release checklist | Planned |
 
@@ -79,7 +79,7 @@ All numbers come from deterministic Python, never from an LLM.
 - Migration runner with checksums (`python -m scripts.migrate`), tested against Postgres in CI.
 - Field-level encryption considered and declined, with the reasoning in SECURITY.md.
 
-## Phase 5: Frontend observatory
+## Phase 5: Frontend observatory (done, see FRONTEND.md)
 
 React, TypeScript, Vite, Tailwind, Recharts, Lucide. Mobile first with its own bottom navigation.
 Overview, Spending, Behaviour, Timeline, Anomalies and Forecast observatories, the transaction explorer

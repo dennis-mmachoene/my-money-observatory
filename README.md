@@ -5,7 +5,7 @@ analytics, machine learning insights and plain-English explanations of how your 
 
 > Educational and analytical tool only. Not financial, investment, tax or planning advice.
 
-**Status:** Phases 1 to 4 (statement import, analytics engine, machine learning, security) are complete. See [docs/PLAN.md](docs/PLAN.md).
+**Status:** Phases 1 to 5 (statement import, analytics, machine learning, security, the web app) are complete. See [docs/PLAN.md](docs/PLAN.md).
 
 ## What works today
 
@@ -23,6 +23,8 @@ analytics, machine learning insights and plain-English explanations of how your 
   forecasts with tested ranges, and trends that separate real change from noise.
 - Supabase sign-in, per-user rate limits, security headers, and a full export or deletion of your data
   at any time.
+
+- A mobile-first web app: every chart answers a question in plain words and can be read as a table.
 
 ## Run it locally (Windows, PowerShell)
 
@@ -43,6 +45,15 @@ python -m scripts.import_statements ..\*.csv ..\*.pdf
 uvicorn app.main:app --reload
 ```
 
+Then start the web app in a second window and open http://localhost:5173 (details in
+[docs/FRONTEND.md](docs/FRONTEND.md)):
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
 To check the pipeline against your own statements (never runs in CI):
 
 ```powershell
@@ -56,5 +67,6 @@ $env:MMO_REAL_DATA_DIR="C:\path\to\your\statements"; pytest -m realdata
 - [How imports and deduplication work](docs/ETL.md)
 - [How the analytics work](docs/ANALYTICS.md)
 - [How the machine learning works](docs/ML.md)
+- [The web app](docs/FRONTEND.md)
 - [Security and privacy](docs/SECURITY.md)
 - [Supabase setup](docs/DATABASE.md)

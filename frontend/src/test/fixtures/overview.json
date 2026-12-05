@@ -1,0 +1,506 @@
+{
+ "data_range": {
+  "first": "2024-01-01",
+  "last": "2025-06-28",
+  "transactions": 270
+ },
+ "income": {
+  "available": true,
+  "months": [
+   "2024-06",
+   "2024-07",
+   "2024-08",
+   "2024-09",
+   "2024-10",
+   "2024-11",
+   "2024-12",
+   "2025-01",
+   "2025-02",
+   "2025-03",
+   "2025-04",
+   "2025-05"
+  ],
+  "average_monthly": 1991394,
+  "median_monthly": 2001543,
+  "variation_coefficient": 0.02,
+  "trend_pct": 0.4,
+  "by_source": [
+   {
+    "category": "salary",
+    "label": "Salary",
+    "total": 23896735,
+    "share_pct": 100.0
+   }
+  ],
+  "top_payers": [
+   {
+    "payer": "Acme Payroll Transfer",
+    "total": 23896735,
+    "payments": 12
+   }
+  ],
+  "explanation": "Over the last 12 complete months you received on average R19 913.94 a month. It is very steady from month to month. Salary made up 100.0% of it."
+ },
+ "spending": {
+  "available": true,
+  "months": [
+   "2024-06",
+   "2024-07",
+   "2024-08",
+   "2024-09",
+   "2024-10",
+   "2024-11",
+   "2024-12",
+   "2025-01",
+   "2025-02",
+   "2025-03",
+   "2025-04",
+   "2025-05"
+  ],
+  "average_monthly": 313616,
+  "daily_average": 10310,
+  "month_on_month_pct": 172.5,
+  "by_group": [
+   {
+    "group": "essential",
+    "label": "Essentials",
+    "total": 2815563,
+    "share_pct": 74.8
+   },
+   {
+    "group": "unclear",
+    "label": "Unclear (cash and payments to people)",
+    "total": 496053,
+    "share_pct": 13.2
+   },
+   {
+    "group": "discretionary",
+    "label": "Lifestyle (discretionary)",
+    "total": 438518,
+    "share_pct": 11.7
+   },
+   {
+    "group": "fees",
+    "label": "Bank fees",
+    "total": 13260,
+    "share_pct": 0.4
+   }
+  ],
+  "by_category": [
+   {
+    "category": "groceries",
+    "label": "Groceries",
+    "group": "essential",
+    "total": 2815563,
+    "monthly_average": 234630,
+    "share_pct": 74.8
+   },
+   {
+    "category": "cash",
+    "label": "Cash withdrawals and cash sends",
+    "group": "unclear",
+    "total": 360000,
+    "monthly_average": 30000,
+    "share_pct": 9.6
+   },
+   {
+    "category": "takeaways",
+    "label": "Takeaways and food delivery",
+    "group": "discretionary",
+    "total": 319718,
+    "monthly_average": 26643,
+    "share_pct": 8.5
+   },
+   {
+    "category": "uncategorised",
+    "label": "Not yet categorised",
+    "group": "unclear",
+    "total": 136053,
+    "monthly_average": 11337,
+    "share_pct": 3.6
+   },
+   {
+    "category": "subscriptions",
+    "label": "Subscriptions and apps",
+    "group": "discretionary",
+    "total": 118800,
+    "monthly_average": 9900,
+    "share_pct": 3.2
+   },
+   {
+    "category": "bank_fees",
+    "label": "Bank fees",
+    "group": "fees",
+    "total": 13260,
+    "monthly_average": 1105,
+    "share_pct": 0.4
+   }
+  ],
+  "top_merchants": [
+   {
+    "merchant": "Pick n Pay Pretoria",
+    "total": 2815563,
+    "transactions": 48
+   },
+   {
+    "merchant": "Absa Pretoria",
+    "total": 360000,
+    "transactions": 12
+   },
+   {
+    "merchant": "Uber Eats Johannesburg",
+    "total": 319718,
+    "transactions": 24
+   },
+   {
+    "merchant": "Zandi Spaza",
+    "total": 136053,
+    "transactions": 24
+   },
+   {
+    "merchant": "Netflix.com",
+    "total": 118800,
+    "transactions": 12
+   },
+   {
+    "merchant": "ATM Cash Withdrawal Fee",
+    "total": 12000,
+    "transactions": 12
+   },
+   {
+    "merchant": "SMS Notification Fee: 1 notification(s)",
+    "total": 1260,
+    "transactions": 36
+   }
+  ],
+  "explanation": "Over the last 12 complete months you spent on average R3 136.16 a month, about R103.10 a day. Your biggest category was groceries at 74.8% of spending. In 2025-05 you spent 172.5% more than in 2025-04."
+ },
+ "health": {
+  "available": true,
+  "months": [
+   "2024-12",
+   "2025-01",
+   "2025-02",
+   "2025-03",
+   "2025-04",
+   "2025-05"
+  ],
+  "income_to_expense_ratio": 5.97,
+  "estimated_savings_rate_pct": 83.3,
+  "average_monthly_surplus": 1661080,
+  "surplus_months": 6,
+  "fixed_expense_ratio_pct": 0.5,
+  "discretionary_ratio_pct": 1.7,
+  "actually_moved_to_own_accounts": 0,
+  "actually_invested": 0,
+  "emergency_fund": {
+   "available": false,
+   "reason": "Only your main account is imported, so savings balances held elsewhere are not visible yet."
+  },
+  "explanation": "In the last 6 complete months you received R119 698.46 and spent R20 033.63. That leaves an estimated surplus of 83.3% of income. This is an estimate: it is what was left over, not what you deliberately saved. You actually moved R0.00 to your own other accounts and R0.00 to investing platforms in that time. You ended 6 of 6 months with more coming in than going out.",
+  "disclaimer": "Educational analysis only, not financial advice."
+ },
+ "recent_months": [
+  {
+   "month": "2024-07",
+   "partial": false,
+   "days_with_data": 31,
+   "income": 1930397,
+   "income_by_category": {
+    "salary": 1930397
+   },
+   "refunds": 0,
+   "spending": 284880,
+   "spending_by_group": {
+    "essential": 198439,
+    "obligation": 0,
+    "discretionary": 43282,
+    "unclear": 42054,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1645517,
+   "estimated_savings_rate_pct": 85.2,
+   "balance_change": 1645517,
+   "transactions": 15
+  },
+  {
+   "month": "2024-08",
+   "partial": false,
+   "days_with_data": 31,
+   "income": 2018874,
+   "income_by_category": {
+    "salary": 2018874
+   },
+   "refunds": 0,
+   "spending": 314067,
+   "spending_by_group": {
+    "essential": 232830,
+    "obligation": 0,
+    "discretionary": 39559,
+    "unclear": 40573,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1704807,
+   "estimated_savings_rate_pct": 84.4,
+   "balance_change": 1704807,
+   "transactions": 15
+  },
+  {
+   "month": "2024-09",
+   "partial": false,
+   "days_with_data": 30,
+   "income": 2029426,
+   "income_by_category": {
+    "salary": 2029426
+   },
+   "refunds": 0,
+   "spending": 294495,
+   "spending_by_group": {
+    "essential": 219417,
+    "obligation": 0,
+    "discretionary": 34195,
+    "unclear": 39778,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1734931,
+   "estimated_savings_rate_pct": 85.5,
+   "balance_change": 1734931,
+   "transactions": 15
+  },
+  {
+   "month": "2024-10",
+   "partial": false,
+   "days_with_data": 31,
+   "income": 1923419,
+   "income_by_category": {
+    "salary": 1923419
+   },
+   "refunds": 0,
+   "spending": 249497,
+   "spending_by_group": {
+    "essential": 168166,
+    "obligation": 0,
+    "discretionary": 41048,
+    "unclear": 39178,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1673922,
+   "estimated_savings_rate_pct": 87.0,
+   "balance_change": 1673922,
+   "transactions": 15
+  },
+  {
+   "month": "2024-11",
+   "partial": false,
+   "days_with_data": 30,
+   "income": 2009888,
+   "income_by_category": {
+    "salary": 2009888
+   },
+   "refunds": 0,
+   "spending": 317147,
+   "spending_by_group": {
+    "essential": 233802,
+    "obligation": 0,
+    "discretionary": 35189,
+    "unclear": 47051,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1692741,
+   "estimated_savings_rate_pct": 84.2,
+   "balance_change": 1692741,
+   "transactions": 15
+  },
+  {
+   "month": "2024-12",
+   "partial": false,
+   "days_with_data": 31,
+   "income": 1930184,
+   "income_by_category": {
+    "salary": 1930184
+   },
+   "refunds": 0,
+   "spending": 240825,
+   "spending_by_group": {
+    "essential": 165059,
+    "obligation": 0,
+    "discretionary": 36122,
+    "unclear": 38539,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1689359,
+   "estimated_savings_rate_pct": 87.5,
+   "balance_change": 1689359,
+   "transactions": 15
+  },
+  {
+   "month": "2025-01",
+   "partial": false,
+   "days_with_data": 31,
+   "income": 1973851,
+   "income_by_category": {
+    "salary": 1973851
+   },
+   "refunds": 0,
+   "spending": 313269,
+   "spending_by_group": {
+    "essential": 229018,
+    "obligation": 0,
+    "discretionary": 41425,
+    "unclear": 41721,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1660582,
+   "estimated_savings_rate_pct": 84.1,
+   "balance_change": 1660582,
+   "transactions": 15
+  },
+  {
+   "month": "2025-02",
+   "partial": false,
+   "days_with_data": 28,
+   "income": 2055994,
+   "income_by_category": {
+    "salary": 2055994
+   },
+   "refunds": 0,
+   "spending": 291185,
+   "spending_by_group": {
+    "essential": 218550,
+    "obligation": 0,
+    "discretionary": 34753,
+    "unclear": 36777,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1764809,
+   "estimated_savings_rate_pct": 85.8,
+   "balance_change": 1764809,
+   "transactions": 15
+  },
+  {
+   "month": "2025-03",
+   "partial": false,
+   "days_with_data": 31,
+   "income": 1941753,
+   "income_by_category": {
+    "salary": 1941753
+   },
+   "refunds": 0,
+   "spending": 210579,
+   "spending_by_group": {
+    "essential": 142206,
+    "obligation": 0,
+    "discretionary": 28933,
+    "unclear": 38335,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1731174,
+   "estimated_savings_rate_pct": 89.2,
+   "balance_change": 1731174,
+   "transactions": 15
+  },
+  {
+   "month": "2025-04",
+   "partial": false,
+   "days_with_data": 30,
+   "income": 2074866,
+   "income_by_category": {
+    "salary": 2074866
+   },
+   "refunds": 0,
+   "spending": 254393,
+   "spending_by_group": {
+    "essential": 174491,
+    "obligation": 0,
+    "discretionary": 31744,
+    "unclear": 47053,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1820473,
+   "estimated_savings_rate_pct": 87.7,
+   "balance_change": 1820473,
+   "transactions": 15
+  },
+  {
+   "month": "2025-05",
+   "partial": false,
+   "days_with_data": 31,
+   "income": 1993198,
+   "income_by_category": {
+    "salary": 1993198
+   },
+   "refunds": 0,
+   "spending": 693112,
+   "spending_by_group": {
+    "essential": 616876,
+    "obligation": 0,
+    "discretionary": 33189,
+    "unclear": 41942,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1300086,
+   "estimated_savings_rate_pct": 65.2,
+   "balance_change": 1300086,
+   "transactions": 15
+  },
+  {
+   "month": "2025-06",
+   "partial": true,
+   "days_with_data": 28,
+   "income": 1904619,
+   "income_by_category": {
+    "salary": 1904619
+   },
+   "refunds": 0,
+   "spending": 287478,
+   "spending_by_group": {
+    "essential": 206760,
+    "obligation": 0,
+    "discretionary": 32562,
+    "unclear": 47051,
+    "fees": 1105
+   },
+   "fees": 1105,
+   "invested": 0,
+   "moved_to_own_accounts": 0,
+   "estimated_surplus": 1617141,
+   "estimated_savings_rate_pct": 84.9,
+   "balance_change": 1617141,
+   "transactions": 15
+  }
+ ],
+ "disclaimer": "Educational analysis only. Not financial, investment or tax advice. Estimates are labelled as such."
+}

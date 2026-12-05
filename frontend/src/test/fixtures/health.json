@@ -1,0 +1,25 @@
+{
+ "available": true,
+ "months": [
+  "2024-12",
+  "2025-01",
+  "2025-02",
+  "2025-03",
+  "2025-04",
+  "2025-05"
+ ],
+ "income_to_expense_ratio": 5.97,
+ "estimated_savings_rate_pct": 83.3,
+ "average_monthly_surplus": 1661080,
+ "surplus_months": 6,
+ "fixed_expense_ratio_pct": 0.5,
+ "discretionary_ratio_pct": 1.7,
+ "actually_moved_to_own_accounts": 0,
+ "actually_invested": 0,
+ "emergency_fund": {
+  "available": false,
+  "reason": "Only your main account is imported, so savings balances held elsewhere are not visible yet."
+ },
+ "explanation": "In the last 6 complete months you received R119 698.46 and spent R20 033.63. That leaves an estimated surplus of 83.3% of income. This is an estimate: it is what was left over, not what you deliberately saved. You actually moved R0.00 to your own other accounts and R0.00 to investing platforms in that time. You ended 6 of 6 months with more coming in than going out.",
+ "disclaimer": "Educational analysis only. Not financial, investment or tax advice. Estimates are labelled as such."
+}

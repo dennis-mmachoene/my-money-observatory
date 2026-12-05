@@ -1,0 +1,121 @@
+@import "tailwindcss";
+
+/*
+  Design tokens. Bright and welcoming by default; a dark theme follows the device setting.
+  Jacaranda purple is the brand and action colour; sunshine yellow is a sparing highlight.
+  Chart series colours live in src/charts/theme.ts (validated for colour blindness in both modes).
+*/
+@theme {
+  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Atkinson Hyperlegible", ui-sans-serif, system-ui, sans-serif;
+
+  --color-page: var(--mmo-page);
+  --color-card: var(--mmo-card);
+  --color-ink: var(--mmo-ink);
+  --color-muted: var(--mmo-muted);
+  --color-line: var(--mmo-line);
+  --color-brand: var(--mmo-brand);
+  --color-brand-soft: var(--mmo-brand-soft);
+  --color-brand-ink: var(--mmo-brand-ink);
+  --color-on-brand: var(--mmo-on-brand);
+  --color-sun: var(--mmo-sun);
+  --color-good: var(--mmo-good);
+  --color-good-soft: var(--mmo-good-soft);
+  --color-watch: var(--mmo-watch);
+  --color-watch-soft: var(--mmo-watch-soft);
+  --color-concern: var(--mmo-concern);
+  --color-concern-soft: var(--mmo-concern-soft);
+}
+
+:root {
+  color-scheme: light;
+  --mmo-page: #f5f7fa;
+  --mmo-card: #ffffff;
+  --mmo-ink: #14213d;
+  --mmo-muted: #4f5b73;
+  --mmo-line: #dde3ec;
+  --mmo-brand: #6b4fd8;
+  --mmo-brand-soft: #efebfc;
+  --mmo-brand-ink: #4a32b0;
+  --mmo-on-brand: #ffffff;
+  --mmo-sun: #f2a600;
+  --mmo-good: #006c10;
+  --mmo-good-soft: #e3f4e5;
+  --mmo-watch: #8a5300;
+  --mmo-watch-soft: #fff3d6;
+  --mmo-concern: #b42318;
+  --mmo-concern-soft: #fdeceb;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --mmo-page: #0f131c;
+    --mmo-card: #171c27;
+    --mmo-ink: #eef1f7;
+    --mmo-muted: #a7b0c2;
+    --mmo-line: #2c3445;
+    --mmo-brand: #9c87ef;
+    --mmo-brand-soft: #2a2347;
+    --mmo-brand-ink: #c9bdf8;
+    --mmo-on-brand: #171c27;
+    --mmo-sun: #f2b53a;
+    --mmo-good: #53c556;
+    --mmo-good-soft: #15301a;
+    --mmo-watch: #f2b53a;
+    --mmo-watch-soft: #3a2c0c;
+    --mmo-concern: #f08080;
+    --mmo-concern-soft: #3d1717;
+  }
+}
+
+html {
+  font-family: var(--font-sans);
+  background: var(--mmo-page);
+  color: var(--mmo-ink);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  line-height: 1.55;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Visible keyboard focus everywhere. */
+:focus-visible {
+  outline: 3px solid var(--mmo-brand);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Recharts: keep chart text in the interface's inks, never the series colour. */
+.recharts-cartesian-axis-tick-value {
+  fill: var(--mmo-muted);
+  font-size: 12px;
+}
+.recharts-cartesian-grid line {
+  stroke: var(--mmo-line);
+}

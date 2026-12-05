@@ -1,0 +1,63 @@
+{
+ "models": [
+  {
+   "name": "Category learning",
+   "method": "ML",
+   "have": 234,
+   "need": 200,
+   "unit": "trusted examples",
+   "ready": true
+  },
+  {
+   "name": "Unusual payments (Isolation Forest)",
+   "method": "ML",
+   "have": 180,
+   "need": 200,
+   "unit": "payments",
+   "ready": false
+  },
+  {
+   "name": "Unusual payments (robust statistics)",
+   "method": "statistics",
+   "have": 180,
+   "need": 8,
+   "unit": "payments",
+   "ready": true
+  },
+  {
+   "name": "Recurring payments",
+   "method": "statistics",
+   "have": 270,
+   "need": 3,
+   "unit": "transactions",
+   "ready": true
+  },
+  {
+   "name": "Forecast",
+   "method": "time series",
+   "have": 17,
+   "need": 12,
+   "unit": "complete months",
+   "ready": true
+  },
+  {
+   "name": "Month types",
+   "method": "ML",
+   "have": 17,
+   "need": 12,
+   "unit": "complete months",
+   "ready": true
+  },
+  {
+   "name": "Trends",
+   "method": "statistics",
+   "have": 17,
+   "need": 6,
+   "unit": "complete months",
+   "ready": true
+  }
+ ],
+ "classifier_last_run": null,
+ "user_corrections": 0,
+ "disclaimer": "Educational analysis only. Not financial, investment or tax advice. Forecasts and model outputs are estimates and can be wrong."
+}

@@ -1,0 +1,114 @@
+{
+ "months": [
+  "2024-07",
+  "2024-08",
+  "2024-09",
+  "2024-10",
+  "2024-11",
+  "2024-12",
+  "2025-01",
+  "2025-02",
+  "2025-03",
+  "2025-04",
+  "2025-05",
+  "2025-06"
+ ],
+ "partial_months": [
+  "2025-06"
+ ],
+ "series": {
+  "bank_fees": [
+   1105,
+   1105,
+   1105,
+   1105,
+   1105,
+   1105,
+   1105,
+   1105,
+   1105,
+   1105,
+   1105,
+   1105
+  ],
+  "cash": [
+   30000,
+   30000,
+   30000,
+   30000,
+   30000,
+   30000,
+   30000,
+   30000,
+   30000,
+   30000,
+   30000,
+   30000
+  ],
+  "groceries": [
+   198439,
+   232830,
+   219417,
+   168166,
+   233802,
+   165059,
+   229018,
+   218550,
+   142206,
+   174491,
+   616876,
+   206760
+  ],
+  "subscriptions": [
+   9900,
+   9900,
+   9900,
+   9900,
+   9900,
+   9900,
+   9900,
+   9900,
+   9900,
+   9900,
+   9900,
+   9900
+  ],
+  "takeaways": [
+   33382,
+   29659,
+   24295,
+   31148,
+   25289,
+   26222,
+   31525,
+   24853,
+   19033,
+   21844,
+   23289,
+   22662
+  ],
+  "uncategorised": [
+   12054,
+   10573,
+   9778,
+   9178,
+   17051,
+   8539,
+   11721,
+   6777,
+   8335,
+   17053,
+   11942,
+   17051
+  ]
+ },
+ "labels": {
+  "bank_fees": "Bank fees",
+  "cash": "Cash withdrawals and cash sends",
+  "groceries": "Groceries",
+  "subscriptions": "Subscriptions and apps",
+  "takeaways": "Takeaways and food delivery",
+  "uncategorised": "Not yet categorised"
+ },
+ "disclaimer": "Educational analysis only. Not financial, investment or tax advice. Estimates are labelled as such."
+}
