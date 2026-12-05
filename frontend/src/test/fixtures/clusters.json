@@ -1,0 +1,67 @@
+{
+ "available": true,
+ "found_clear_types": true,
+ "method": "Machine learning: K-Means clustering of monthly spending profiles, checked with the silhouette score",
+ "k": 2,
+ "silhouette": 0.754,
+ "silhouette_scores": {
+  "2": 0.754,
+  "3": 0.412,
+  "4": 0.407
+ },
+ "clusters": [
+  {
+   "id": 0,
+   "name": "Typical spending",
+   "months": [
+    "2024-01",
+    "2024-02",
+    "2024-03",
+    "2024-04",
+    "2024-05",
+    "2024-06",
+    "2024-07",
+    "2024-08",
+    "2024-09",
+    "2024-10",
+    "2024-11",
+    "2024-12",
+    "2025-01",
+    "2025-02",
+    "2025-03",
+    "2025-04"
+   ],
+   "average_spending": 274307,
+   "average_income": 1998110,
+   "shares_pct": {
+    "essential": 71.4,
+    "obligation": 0.0,
+    "discretionary": 13.0,
+    "unclear": 15.1,
+    "fees": 0.4
+   },
+   "description": "16 months. Average spending R2 743.07, of which 15% on unclear (cash and payments to people)."
+  },
+  {
+   "id": 1,
+   "name": "Heavy spending, more on essentials",
+   "months": [
+    "2025-05"
+   ],
+   "average_spending": 693112,
+   "average_income": 1993198,
+   "shares_pct": {
+    "essential": 89.0,
+    "obligation": 0.0,
+    "discretionary": 4.8,
+    "unclear": 6.1,
+    "fees": 0.2
+   },
+   "description": "1 months. Average spending R6 931.12, of which 89% on essentials."
+  }
+ ],
+ "latest_month": "2025-05",
+ "latest_cluster": "Heavy spending, more on essentials",
+ "explanation": "Your 17 complete months fall into 2 types (separation score 0.75; 1 is perfect, below 0.25 would mean no clear types). Your latest complete month, 2025-05, was a 'Heavy spending, more on essentials' month.",
+ "disclaimer": "Educational analysis only. Not financial, investment or tax advice. Forecasts and model outputs are estimates and can be wrong."
+}

@@ -1,0 +1,157 @@
+{
+ "available": true,
+ "months": [
+  "2024-12",
+  "2025-01",
+  "2025-02",
+  "2025-03",
+  "2025-04",
+  "2025-05"
+ ],
+ "signals": [
+  {
+   "id": "lifestyle_inflation",
+   "title": "Spending growth compared with income growth",
+   "kind": "watch",
+   "headline": "Income changed by +0% and spending by +14% (last 6 months compared with the 6 before).",
+   "explanation": "Spending is growing faster than income. When that continues, the surplus shrinks even as you earn more. Lifestyle (discretionary) spending changed by -11%.",
+   "evidence": {
+    "income_growth_pct": 0.4,
+    "spending_growth_pct": 13.8,
+    "discretionary_growth_pct": -11.3,
+    "current_months": [
+     "2024-12",
+     "2025-01",
+     "2025-02",
+     "2025-03",
+     "2025-04",
+     "2025-05"
+    ],
+    "previous_months": [
+     "2024-06",
+     "2024-07",
+     "2024-08",
+     "2024-09",
+     "2024-10",
+     "2024-11"
+    ]
+   }
+  },
+  {
+   "id": "cash_withdrawals",
+   "title": "Cash withdrawals and cash sends",
+   "kind": "neutral",
+   "headline": "About 1.0 cash withdrawals or sends a month, on average R300.00 each.",
+   "explanation": "In the last 6 months you took out or sent cash 6 times, 0 of them under R200. Each one carries a fee of about R10, so many small withdrawals cost more than a few larger ones. Cash also hides what the money was spent on, which limits this analysis.",
+   "evidence": {
+    "months": 6,
+    "count": 6,
+    "per_month": 1.0,
+    "average": 30000,
+    "under_r200": 0,
+    "total": 180000
+   }
+  },
+  {
+   "id": "food_mix",
+   "title": "Takeaways versus groceries",
+   "kind": "neutral",
+   "headline": "Takeaways and restaurants are 8.7% of your food spending.",
+   "explanation": "You spent R16 929.66 on food in the last 6 months: R15 462.00 on groceries and R1 467.66 on takeaways, delivery and restaurants. In the 6 months before, it was 12.0%.",
+   "evidence": {
+    "months": 6,
+    "food_total": 1692966,
+    "eating_out": 146766,
+    "eating_out_share_pct": 8.7,
+    "previous_share_pct": 12.0
+   }
+  },
+  {
+   "id": "subscriptions",
+   "title": "Repeating payments",
+   "kind": "neutral",
+   "headline": "1 payments repeat every month, about R99.00 a month together.",
+   "explanation": "These came out in at least two of the last three months: Netflix.com (R99.00/month). Check each one is still worth it. Full recurring-payment detection arrives in Phase 3.",
+   "evidence": {
+    "months": [
+     "2025-03",
+     "2025-04",
+     "2025-05"
+    ],
+    "monthly_total": 9900,
+    "items": [
+     {
+      "name": "Netflix.com",
+      "category": "Subscriptions and apps",
+      "months_seen": 3,
+      "monthly_cost": 9900
+     }
+    ]
+   }
+  },
+  {
+   "id": "payday_spending",
+   "title": "Spending right after payday",
+   "kind": "neutral",
+   "headline": "On average 0.0% of your lifestyle and cash spending happens within 3 days of being paid.",
+   "explanation": "Your spending is spread fairly evenly after payday.",
+   "evidence": {
+    "months": [
+     "2024-12",
+     "2025-01",
+     "2025-02",
+     "2025-03",
+     "2025-04",
+     "2025-05"
+    ],
+    "average_share_pct": 0.0,
+    "monthly_shares_pct": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  {
+   "id": "bank_fees",
+   "title": "Bank fees",
+   "kind": "positive",
+   "headline": "R66.30 of your R66.30 in fees over 6 months could be avoided.",
+   "explanation": "You paid R66.30 in bank fees in the last 6 months, about R11.05 a month. The biggest avoidable part was cash withdrawal fees (R60.00, 6 times). Card payments and app transfers to Capitec clients cost less than cash withdrawals and cash sends.",
+   "evidence": {
+    "months": 6,
+    "total": 6630,
+    "avoidable": 6630,
+    "by_type": [
+     {
+      "type": "Cash withdrawal fees",
+      "total": 6000,
+      "count": 6,
+      "avoidable": true
+     },
+     {
+      "type": "SMS notification fees",
+      "total": 630,
+      "count": 18,
+      "avoidable": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "shortfalls",
+   "title": "Running low",
+   "kind": "positive",
+   "headline": "No declined or insufficient-funds events in this period.",
+   "explanation": "Your account did not run dry in a way that caused declined payments.",
+   "evidence": {
+    "months": 6
+   }
+  }
+ ],
+ "explanation": "Patterns found in your last 6 complete months. Each one shows the evidence; open it to see the transactions behind it.",
+ "disclaimer": "Educational analysis only. Not financial, investment or tax advice. Estimates are labelled as such."
+}

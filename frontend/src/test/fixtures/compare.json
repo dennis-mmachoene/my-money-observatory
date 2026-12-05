@@ -1,0 +1,111 @@
+{
+ "scope": "all",
+ "scope_label": "all spending",
+ "period_a": [
+  "2025-03"
+ ],
+ "period_b": [
+  "2025-04"
+ ],
+ "a_monthly_average": 210579,
+ "b_monthly_average": 254393,
+ "change": 43814,
+ "change_pct": 20.8,
+ "by_category": [
+  {
+   "category": "groceries",
+   "label": "Groceries",
+   "a_monthly": 142206,
+   "b_monthly": 174491,
+   "change": 32285,
+   "b_share_pct": 68.6
+  },
+  {
+   "category": "uncategorised",
+   "label": "Not yet categorised",
+   "a_monthly": 8335,
+   "b_monthly": 17053,
+   "change": 8718,
+   "b_share_pct": 6.7
+  },
+  {
+   "category": "takeaways",
+   "label": "Takeaways and food delivery",
+   "a_monthly": 19033,
+   "b_monthly": 21844,
+   "change": 2811,
+   "b_share_pct": 8.6
+  },
+  {
+   "category": "bank_fees",
+   "label": "Bank fees",
+   "a_monthly": 1105,
+   "b_monthly": 1105,
+   "change": 0,
+   "b_share_pct": 0.4
+  },
+  {
+   "category": "cash",
+   "label": "Cash withdrawals and cash sends",
+   "a_monthly": 30000,
+   "b_monthly": 30000,
+   "change": 0,
+   "b_share_pct": 11.8
+  },
+  {
+   "category": "subscriptions",
+   "label": "Subscriptions and apps",
+   "a_monthly": 9900,
+   "b_monthly": 9900,
+   "change": 0,
+   "b_share_pct": 3.9
+  }
+ ],
+ "top_merchant_changes": [
+  {
+   "merchant": "Pick n Pay Pretoria",
+   "a_monthly": 142206,
+   "b_monthly": 174491,
+   "change": 32285
+  },
+  {
+   "merchant": "Zandi Spaza",
+   "a_monthly": 8335,
+   "b_monthly": 17053,
+   "change": 8718
+  },
+  {
+   "merchant": "Uber Eats Johannesburg",
+   "a_monthly": 19033,
+   "b_monthly": 21844,
+   "change": 2811
+  },
+  {
+   "merchant": "Netflix.com",
+   "a_monthly": 9900,
+   "b_monthly": 9900,
+   "change": 0
+  },
+  {
+   "merchant": "Absa Pretoria",
+   "a_monthly": 30000,
+   "b_monthly": 30000,
+   "change": 0
+  },
+  {
+   "merchant": "ATM Cash Withdrawal Fee",
+   "a_monthly": 1000,
+   "b_monthly": 1000,
+   "change": 0
+  },
+  {
+   "merchant": "SMS Notification Fee: 1 notification(s)",
+   "a_monthly": 105,
+   "b_monthly": 105,
+   "change": 0
+  }
+ ],
+ "explanation": "You spent R2 105.79 on all spending in March 2025. In April 2025 this rose to R2 543.93 (+20.8%). The biggest change came from groceries, which grew by R322.85 and now makes up 68.6% of it. The merchant that changed most was Pick n Pay Pretoria (R1 422.06 to R1 744.91). Number of purchases: 14 then 14.",
+ "note": "Correlation is not cause: a change in a category shows what moved, not why.",
+ "disclaimer": "Educational analysis only. Not financial, investment or tax advice. Estimates are labelled as such."
+}

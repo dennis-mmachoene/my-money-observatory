@@ -1,0 +1,135 @@
+{
+ "available": true,
+ "months": [
+  "2024-06",
+  "2024-07",
+  "2024-08",
+  "2024-09",
+  "2024-10",
+  "2024-11",
+  "2024-12",
+  "2025-01",
+  "2025-02",
+  "2025-03",
+  "2025-04",
+  "2025-05"
+ ],
+ "average_monthly": 313616,
+ "daily_average": 10310,
+ "month_on_month_pct": 172.5,
+ "by_group": [
+  {
+   "group": "essential",
+   "label": "Essentials",
+   "total": 2815563,
+   "share_pct": 74.8
+  },
+  {
+   "group": "unclear",
+   "label": "Unclear (cash and payments to people)",
+   "total": 496053,
+   "share_pct": 13.2
+  },
+  {
+   "group": "discretionary",
+   "label": "Lifestyle (discretionary)",
+   "total": 438518,
+   "share_pct": 11.7
+  },
+  {
+   "group": "fees",
+   "label": "Bank fees",
+   "total": 13260,
+   "share_pct": 0.4
+  }
+ ],
+ "by_category": [
+  {
+   "category": "groceries",
+   "label": "Groceries",
+   "group": "essential",
+   "total": 2815563,
+   "monthly_average": 234630,
+   "share_pct": 74.8
+  },
+  {
+   "category": "cash",
+   "label": "Cash withdrawals and cash sends",
+   "group": "unclear",
+   "total": 360000,
+   "monthly_average": 30000,
+   "share_pct": 9.6
+  },
+  {
+   "category": "takeaways",
+   "label": "Takeaways and food delivery",
+   "group": "discretionary",
+   "total": 319718,
+   "monthly_average": 26643,
+   "share_pct": 8.5
+  },
+  {
+   "category": "uncategorised",
+   "label": "Not yet categorised",
+   "group": "unclear",
+   "total": 136053,
+   "monthly_average": 11337,
+   "share_pct": 3.6
+  },
+  {
+   "category": "subscriptions",
+   "label": "Subscriptions and apps",
+   "group": "discretionary",
+   "total": 118800,
+   "monthly_average": 9900,
+   "share_pct": 3.2
+  },
+  {
+   "category": "bank_fees",
+   "label": "Bank fees",
+   "group": "fees",
+   "total": 13260,
+   "monthly_average": 1105,
+   "share_pct": 0.4
+  }
+ ],
+ "top_merchants": [
+  {
+   "merchant": "Pick n Pay Pretoria",
+   "total": 2815563,
+   "transactions": 48
+  },
+  {
+   "merchant": "Absa Pretoria",
+   "total": 360000,
+   "transactions": 12
+  },
+  {
+   "merchant": "Uber Eats Johannesburg",
+   "total": 319718,
+   "transactions": 24
+  },
+  {
+   "merchant": "Zandi Spaza",
+   "total": 136053,
+   "transactions": 24
+  },
+  {
+   "merchant": "Netflix.com",
+   "total": 118800,
+   "transactions": 12
+  },
+  {
+   "merchant": "ATM Cash Withdrawal Fee",
+   "total": 12000,
+   "transactions": 12
+  },
+  {
+   "merchant": "SMS Notification Fee: 1 notification(s)",
+   "total": 1260,
+   "transactions": 36
+  }
+ ],
+ "explanation": "Over the last 12 complete months you spent on average R3 136.16 a month, about R103.10 a day. Your biggest category was groceries at 74.8% of spending. In 2025-05 you spent 172.5% more than in 2025-04.",
+ "disclaimer": "Educational analysis only. Not financial, investment or tax advice. Estimates are labelled as such."
+}

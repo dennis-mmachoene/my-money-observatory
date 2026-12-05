@@ -1,0 +1,15 @@
+{
+ "user_id": "00000000-0000-0000-0000-000000000001",
+ "email": "dev@localhost",
+ "stored_rows": {
+  "possible_duplicates": 0,
+  "transactions": 270,
+  "imports": 1,
+  "accounts": 1,
+  "ml_model_runs": 0,
+  "anomaly_feedback": 0,
+  "audit_log": 0,
+  "transaction_sources": 270
+ },
+ "explanation": "These are all the records kept about you. You can download them or delete them at any time. Uploaded statement files are never stored: only the transactions read from them."
+}

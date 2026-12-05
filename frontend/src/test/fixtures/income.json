@@ -1,0 +1,38 @@
+{
+ "available": true,
+ "months": [
+  "2024-06",
+  "2024-07",
+  "2024-08",
+  "2024-09",
+  "2024-10",
+  "2024-11",
+  "2024-12",
+  "2025-01",
+  "2025-02",
+  "2025-03",
+  "2025-04",
+  "2025-05"
+ ],
+ "average_monthly": 1991394,
+ "median_monthly": 2001543,
+ "variation_coefficient": 0.02,
+ "trend_pct": 0.4,
+ "by_source": [
+  {
+   "category": "salary",
+   "label": "Salary",
+   "total": 23896735,
+   "share_pct": 100.0
+  }
+ ],
+ "top_payers": [
+  {
+   "payer": "Acme Payroll Transfer",
+   "total": 23896735,
+   "payments": 12
+  }
+ ],
+ "explanation": "Over the last 12 complete months you received on average R19 913.94 a month. It is very steady from month to month. Salary made up 100.0% of it.",
+ "disclaimer": "Educational analysis only. Not financial, investment or tax advice. Estimates are labelled as such."
+}

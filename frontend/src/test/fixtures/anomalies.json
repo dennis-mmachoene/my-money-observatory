@@ -1,0 +1,47 @@
+{
+ "available": true,
+ "window_days": 365,
+ "since": "2024-06-28",
+ "transactions": [
+  {
+   "key": "tx:3965d6f7-f002-48de-8841-946ff36762ff",
+   "kind": "transaction",
+   "transaction_id": "3965d6f7-f002-48de-8841-946ff36762ff",
+   "date": "2025-05-17",
+   "merchant": "Pick n Pay Pretoria",
+   "description": "Pick n Pay Pretoria (Card 1234)",
+   "category": "groceries",
+   "label": "Groceries",
+   "amount": 500000,
+   "detectors": [
+    "robust_statistics"
+   ],
+   "reasons": [
+    "about 10.2 times your usual Groceries payment of R488.00"
+   ],
+   "robust_z": 7.3,
+   "strength": "moderate",
+   "explanation": "R5 000.00 at Pick n Pay Pretoria on 2025-05-17: about 10.2 times your usual Groceries payment of R488.00."
+  }
+ ],
+ "month_spikes": [
+  {
+   "key": "spike:groceries:2025-05",
+   "kind": "month_spike",
+   "method": "Statistics: month total against the median of the previous six months",
+   "month": "2025-05",
+   "category": "groceries",
+   "label": "Groceries",
+   "amount": 616876,
+   "typical": 196520,
+   "ratio": 3.1,
+   "explanation": "Groceries came to R6 168.76 in 2025-05, against a usual R1 965.20 a month over the six months before."
+  }
+ ],
+ "isolation_forest": {
+  "used": false,
+  "reason": "Needs at least 200 payments out; you have 144."
+ },
+ "explanation": "1 payments and 1 months stood out in the last 365 days of your statements. Unusual does not mean wrong: it means worth a look. Payments flagged by two methods are marked strong. Dismiss anything you recognise and it will not be raised again.",
+ "disclaimer": "Educational analysis only. Not financial, investment or tax advice. Forecasts and model outputs are estimates and can be wrong."
+}

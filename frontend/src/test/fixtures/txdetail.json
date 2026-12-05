@@ -1,0 +1,56 @@
+{
+ "transaction": {
+  "id": "c3f4f908-6fdf-4f06-b3d7-e287a7dfe431",
+  "posting_date": "2025-06-28",
+  "transaction_at": "2025-06-28T10:00:00",
+  "description": "SMS Notification Fee: 1 notification(s)",
+  "merchant": null,
+  "amount_cents": -35,
+  "balance_cents": 30598071,
+  "direction": "out",
+  "tx_type": "fee",
+  "bank_category": "Fees",
+  "category": "bank_fees",
+  "category_source": "rule",
+  "category_confidence": 0.99,
+  "user_note": "x",
+  "user_flag": null,
+  "is_fee": true,
+  "is_internal_transfer": false,
+  "needs_review": false,
+  "review_reasons": []
+ },
+ "original_description": "X",
+ "best_source": "csv",
+ "sources": [
+  {
+   "import_id": "5bb200d3-2faf-4059-b715-d28b0980c74e",
+   "filename": "h.csv",
+   "source_type": "csv",
+   "imported_at": "2026-12-05T15:57:10.258656",
+   "row": 271
+  }
+ ],
+ "history": [
+  {
+   "at": "2026-12-05T15:57:12.110511",
+   "action": "update",
+   "before": {
+    "category": "bank_fees",
+    "category_source": "rule",
+    "is_internal_transfer": false,
+    "user_note": null,
+    "user_flag": null,
+    "needs_review": false
+   },
+   "after": {
+    "category": "bank_fees",
+    "category_source": "rule",
+    "is_internal_transfer": false,
+    "user_note": "x",
+    "user_flag": null,
+    "needs_review": false
+   }
+  }
+ ]
+}

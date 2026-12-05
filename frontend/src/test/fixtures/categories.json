@@ -1,0 +1,272 @@
+{
+ "groups": {
+  "income": "Income",
+  "essential": "Essentials",
+  "obligation": "Obligations (family support and debt)",
+  "discretionary": "Lifestyle (discretionary)",
+  "unclear": "Unclear (cash and payments to people)",
+  "fees": "Bank fees",
+  "saving": "Saving and investing",
+  "transfer": "Moves between your own accounts"
+ },
+ "categories": [
+  {
+   "key": "salary",
+   "label": "Salary",
+   "group": "income",
+   "fixed": false
+  },
+  {
+   "key": "bursary_stipend",
+   "label": "Bursary or stipend",
+   "group": "income",
+   "fixed": false
+  },
+  {
+   "key": "government_grant",
+   "label": "Government grant",
+   "group": "income",
+   "fixed": false
+  },
+  {
+   "key": "money_from_people",
+   "label": "Money from people",
+   "group": "income",
+   "fixed": false
+  },
+  {
+   "key": "refund",
+   "label": "Refunds",
+   "group": "income",
+   "fixed": false
+  },
+  {
+   "key": "interest",
+   "label": "Interest",
+   "group": "income",
+   "fixed": false
+  },
+  {
+   "key": "cash_deposit",
+   "label": "Cash deposits",
+   "group": "income",
+   "fixed": false
+  },
+  {
+   "key": "betting_winnings",
+   "label": "Betting winnings",
+   "group": "income",
+   "fixed": false
+  },
+  {
+   "key": "other_income",
+   "label": "Other income",
+   "group": "income",
+   "fixed": false
+  },
+  {
+   "key": "groceries",
+   "label": "Groceries",
+   "group": "essential",
+   "fixed": false
+  },
+  {
+   "key": "electricity",
+   "label": "Electricity",
+   "group": "essential",
+   "fixed": false
+  },
+  {
+   "key": "cellphone_data",
+   "label": "Airtime and data",
+   "group": "essential",
+   "fixed": false
+  },
+  {
+   "key": "internet_phone",
+   "label": "Internet and phone contracts",
+   "group": "essential",
+   "fixed": true
+  },
+  {
+   "key": "medical_aid",
+   "label": "Medical aid",
+   "group": "essential",
+   "fixed": true
+  },
+  {
+   "key": "health",
+   "label": "Health and pharmacy",
+   "group": "essential",
+   "fixed": false
+  },
+  {
+   "key": "education",
+   "label": "Education",
+   "group": "essential",
+   "fixed": false
+  },
+  {
+   "key": "public_transport",
+   "label": "Public transport",
+   "group": "essential",
+   "fixed": false
+  },
+  {
+   "key": "fuel",
+   "label": "Fuel",
+   "group": "essential",
+   "fixed": false
+  },
+  {
+   "key": "insurance",
+   "label": "Insurance",
+   "group": "essential",
+   "fixed": true
+  },
+  {
+   "key": "government_fees",
+   "label": "Licences and government fees",
+   "group": "essential",
+   "fixed": false
+  },
+  {
+   "key": "home_maintenance",
+   "label": "Home maintenance",
+   "group": "essential",
+   "fixed": false
+  },
+  {
+   "key": "family_support",
+   "label": "Family support",
+   "group": "obligation",
+   "fixed": false
+  },
+  {
+   "key": "debt_repayment",
+   "label": "Accounts, credit and buy-now-pay-later",
+   "group": "obligation",
+   "fixed": true
+  },
+  {
+   "key": "takeaways",
+   "label": "Takeaways and food delivery",
+   "group": "discretionary",
+   "fixed": false
+  },
+  {
+   "key": "restaurants",
+   "label": "Restaurants",
+   "group": "discretionary",
+   "fixed": false
+  },
+  {
+   "key": "alcohol",
+   "label": "Alcohol and taverns",
+   "group": "discretionary",
+   "fixed": false
+  },
+  {
+   "key": "going_out",
+   "label": "Events and going out",
+   "group": "discretionary",
+   "fixed": false
+  },
+  {
+   "key": "ride_hailing",
+   "label": "Bolt and Uber rides",
+   "group": "discretionary",
+   "fixed": false
+  },
+  {
+   "key": "clothing",
+   "label": "Clothing and shoes",
+   "group": "discretionary",
+   "fixed": false
+  },
+  {
+   "key": "sport_fitness",
+   "label": "Sport and fitness",
+   "group": "discretionary",
+   "fixed": false
+  },
+  {
+   "key": "online_shopping",
+   "label": "Online shopping",
+   "group": "discretionary",
+   "fixed": false
+  },
+  {
+   "key": "subscriptions",
+   "label": "Subscriptions and apps",
+   "group": "discretionary",
+   "fixed": true
+  },
+  {
+   "key": "betting",
+   "label": "Betting and lottery",
+   "group": "discretionary",
+   "fixed": false
+  },
+  {
+   "key": "home_goods",
+   "label": "Furniture and home goods",
+   "group": "discretionary",
+   "fixed": false
+  },
+  {
+   "key": "personal_care",
+   "label": "Personal care",
+   "group": "discretionary",
+   "fixed": false
+  },
+  {
+   "key": "gifts_donations",
+   "label": "Gifts and donations",
+   "group": "discretionary",
+   "fixed": false
+  },
+  {
+   "key": "holiday",
+   "label": "Travel and holidays",
+   "group": "discretionary",
+   "fixed": false
+  },
+  {
+   "key": "cash",
+   "label": "Cash withdrawals and cash sends",
+   "group": "unclear",
+   "fixed": false
+  },
+  {
+   "key": "payments_to_people",
+   "label": "Payments to people",
+   "group": "unclear",
+   "fixed": false
+  },
+  {
+   "key": "uncategorised",
+   "label": "Not yet categorised",
+   "group": "unclear",
+   "fixed": false
+  },
+  {
+   "key": "bank_fees",
+   "label": "Bank fees",
+   "group": "fees",
+   "fixed": false
+  },
+  {
+   "key": "investing",
+   "label": "Investing and trading",
+   "group": "saving",
+   "fixed": false
+  },
+  {
+   "key": "internal_transfer",
+   "label": "Own-account transfers",
+   "group": "transfer",
+   "fixed": false
+  }
+ ]
+}
