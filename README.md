@@ -5,7 +5,7 @@ analytics, machine learning insights and plain-English explanations of how your 
 
 > Educational and analytical tool only. Not financial, investment, tax or planning advice.
 
-**Status:** Phase 1 (statement import) and Phase 2 (analytics engine) are complete. See [docs/PLAN.md](docs/PLAN.md).
+**Status:** Phases 1 to 3 (statement import, analytics engine, machine learning) are complete. See [docs/PLAN.md](docs/PLAN.md).
 
 ## What works today
 
@@ -18,6 +18,9 @@ analytics, machine learning insights and plain-English explanations of how your 
 - Monthly income, spending, surplus and health indicators that always add up to the bank balance.
 - Behaviour signals (fees, cash, payday spending, takeaways, lifestyle inflation and more), each with evidence.
 - A behaviour timeline that explains what changed between two periods and why.
+- A category model that learns from your corrections, used only when it beats a baseline.
+- Unusual payments (robust statistics and Isolation Forest), recurring payments, month types (K-Means),
+  forecasts with tested ranges, and trends that separate real change from noise.
 
 ## Run it locally (Windows, PowerShell)
 
@@ -50,5 +53,6 @@ $env:MMO_REAL_DATA_DIR="C:\path\to\your\statements"; pytest -m realdata
 - [Architecture](docs/ARCHITECTURE.md)
 - [How imports and deduplication work](docs/ETL.md)
 - [How the analytics work](docs/ANALYTICS.md)
+- [How the machine learning works](docs/ML.md)
 - [Security and privacy](docs/SECURITY.md)
 - [Supabase setup](docs/DATABASE.md)

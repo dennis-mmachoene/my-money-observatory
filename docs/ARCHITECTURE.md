@@ -37,7 +37,7 @@ flowchart LR
   as estimates. LLM text only explains numbers it was given by tools.
 - History is append-only: imports never delete transactions; user edits are recorded in `audit_log`.
 
-## Tables (Phase 1)
+## Tables
 
 | Table | Purpose |
 |---|---|
@@ -47,3 +47,5 @@ flowchart LR
 | `transaction_sources` | Which imports contained each transaction (lineage) |
 | `possible_duplicates` | Look-alike rows for the user to confirm or dismiss |
 | `audit_log` | Append-only record of user edits |
+| `ml_model_runs` | Each classifier training run: data size, scores, accepted or not (Phase 3) |
+| `anomaly_feedback` | Unusual items the user dismissed or confirmed (Phase 3) |

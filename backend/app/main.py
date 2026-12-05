@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import analytics, imports, transactions
+from app.api.routes import analytics, imports, ml, transactions
 from app.config import get_settings
 from app.db import init_db
 
@@ -23,7 +23,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="My Money Observatory API", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="My Money Observatory API", version="0.3.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().cors_origins,
@@ -34,6 +34,7 @@ app.add_middleware(
 app.include_router(imports.router, prefix="/api/v1")
 app.include_router(transactions.router, prefix="/api/v1")
 app.include_router(analytics.router, prefix="/api/v1")
+app.include_router(ml.router, prefix="/api/v1")
 
 
 @app.get("/api/health")
