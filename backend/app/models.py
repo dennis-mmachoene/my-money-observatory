@@ -1,0 +1,170 @@
+"""Relational schema.
+
+Design rules:
+- Money is BIGINT cents.
+- Every table that holds user data has user_id, and every query filters by it
+  (and in Supabase, row level security enforces it too; see docs/SECURITY.md).
+- Raw account numbers are never stored; only a masked form and a hash.
+- Transactions are never deleted because a newer statement omits them.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, date, datetime
+
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db import Base
+
+
+def _uuid() -> str:
+    return str(uuid.uuid4())
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+class Account(Base):
+    __tablename__ = "accounts"
+    __table_args__ = (UniqueConstraint("user_id", "account_key", name="uq_account_user_key"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(36), index=True)
+    bank: Mapped[str] = mapped_column(String(40))
+    account_key: Mapped[str] = mapped_column(String(64))  # sha256 of bank+number
+    account_mask: Mapped[str] = mapped_column(String(20))  # e.g. ******1234
+    account_holder: Mapped[str | None] = mapped_column(String(120))
+    currency: Mapped[str] = mapped_column(String(3), default="ZAR")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class ImportRecord(Base):
+    __tablename__ = "imports"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(36), index=True)
+    account_id: Mapped[str | None] = mapped_column(ForeignKey("accounts.id"))
+    filename: Mapped[str] = mapped_column(String(255))
+    file_sha256: Mapped[str] = mapped_column(String(64), index=True)
+    source_type: Mapped[str] = mapped_column(String(10))
+    bank: Mapped[str] = mapped_column(String(40))
+    period_start: Mapped[date | None] = mapped_column(Date)
+    period_end: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(20), default="processing")  # processing|completed|failed
+    rows_extracted: Mapped[int] = mapped_column(Integer, default=0)
+    rows_inserted: Mapped[int] = mapped_column(Integer, default=0)
+    rows_duplicate: Mapped[int] = mapped_column(Integer, default=0)
+    rows_enriched: Mapped[int] = mapped_column(Integer, default=0)
+    rows_skipped: Mapped[int] = mapped_column(Integer, default=0)
+    rows_possible_duplicate: Mapped[int] = mapped_column(Integer, default=0)
+    rows_needing_review: Mapped[int] = mapped_column(Integer, default=0)
+    warnings: Mapped[list] = mapped_column(JSON, default=list)
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Transaction(Base):
+    __tablename__ = "transactions"
+    __table_args__ = (
+        UniqueConstraint("user_id", "fingerprint", name="uq_tx_user_fingerprint"),
+        Index("ix_tx_user_date", "user_id", "posting_date"),
+        Index("ix_tx_user_dup", "user_id", "account_id", "posting_date", "amount_cents"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(36), index=True)
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id"), index=True)
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    posting_date: Mapped[date] = mapped_column(Date)
+    transaction_at: Mapped[datetime | None] = mapped_column(DateTime)
+    description: Mapped[str] = mapped_column(String(500))
+    original_description: Mapped[str | None] = mapped_column(String(500))
+    normalized_description: Mapped[str] = mapped_column(String(500))
+    merchant: Mapped[str | None] = mapped_column(String(200), index=True)
+    amount_cents: Mapped[int] = mapped_column(BigInteger)
+    balance_cents: Mapped[int | None] = mapped_column(BigInteger)
+    currency: Mapped[str] = mapped_column(String(3), default="ZAR")
+    direction: Mapped[str] = mapped_column(String(3))
+    is_fee: Mapped[bool] = mapped_column(Boolean, default=False)
+    tx_type: Mapped[str] = mapped_column(String(40), index=True)
+    bank_parent_category: Mapped[str | None] = mapped_column(String(80))
+    bank_category: Mapped[str | None] = mapped_column(String(80))
+    # Filled by the classifier (Phase 3) or by the user. User value always wins.
+    category: Mapped[str | None] = mapped_column(String(80), index=True)
+    category_source: Mapped[str | None] = mapped_column(String(20))  # rule|model|user
+    category_confidence: Mapped[float | None] = mapped_column()
+    is_internal_transfer: Mapped[bool] = mapped_column(Boolean, default=False)
+    needs_review: Mapped[bool] = mapped_column(Boolean, default=False)
+    review_reasons: Mapped[list] = mapped_column(JSON, default=list)
+    user_note: Mapped[str | None] = mapped_column(Text)
+    user_flag: Mapped[str | None] = mapped_column(String(20))  # suspicious|unfamiliar
+    best_source: Mapped[str] = mapped_column(String(10))
+    first_import_id: Mapped[str] = mapped_column(ForeignKey("imports.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+    sources: Mapped[list[TransactionSource]] = relationship(back_populates="transaction")
+
+
+class TransactionSource(Base):
+    """Lineage: every import that contained this transaction, and where."""
+
+    __tablename__ = "transaction_sources"
+    __table_args__ = (UniqueConstraint("transaction_id", "import_id", name="uq_txsrc"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    transaction_id: Mapped[str] = mapped_column(ForeignKey("transactions.id", ondelete="CASCADE"))
+    import_id: Mapped[str] = mapped_column(ForeignKey("imports.id", ondelete="CASCADE"), index=True)
+    source_row: Mapped[int] = mapped_column(Integer)
+
+    transaction: Mapped[Transaction] = relationship(back_populates="sources")
+
+
+class PossibleDuplicate(Base):
+    """Rows that look like an existing transaction but are not provably the same.
+
+    They ARE inserted (we never silently drop money movements), and the pair is
+    recorded here for the user to confirm or dismiss.
+    """
+
+    __tablename__ = "possible_duplicates"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(36), index=True)
+    import_id: Mapped[str] = mapped_column(ForeignKey("imports.id", ondelete="CASCADE"))
+    transaction_id: Mapped[str] = mapped_column(ForeignKey("transactions.id", ondelete="CASCADE"))
+    existing_transaction_id: Mapped[str] = mapped_column(ForeignKey("transactions.id", ondelete="CASCADE"))
+    reason: Mapped[str] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(20), default="open")  # open|confirmed|dismissed
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class AuditLog(Base):
+    """Append-only record of every change a person makes to their data."""
+
+    __tablename__ = "audit_log"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String(36), index=True)
+    entity: Mapped[str] = mapped_column(String(40))
+    entity_id: Mapped[str] = mapped_column(String(64))
+    action: Mapped[str] = mapped_column(String(40))
+    before: Mapped[dict | None] = mapped_column(JSON)
+    after: Mapped[dict | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
