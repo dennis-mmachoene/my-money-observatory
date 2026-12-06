@@ -86,6 +86,15 @@ Overview, Spending, Behaviour, Timeline, Anomalies and Forecast observatories, t
 (search, filters, category correction, transfer marking, notes, flags, audit history) and the upload screen.
 Every chart answers a stated question and carries a plain-English explanation and tooltip.
 
+## Between phases 5 and 6: Supabase only and learned rules (done)
+
+- No SQLite anywhere: the app needs Postgres (Supabase), adds encryption for remote connections, handles
+  both Supabase poolers, and refuses to start with migrations pending. Tests use a throwaway Postgres only.
+- Stricter lockdown (migration 003): row level security with no policies, no privileges for Supabase's
+  public roles; switch off the Data API.
+- Rules learned from the user, stored per user in the database, replacing the git-ignored
+  local_rules.json: offered after a correction, applied to past and future imports, deletable, audited.
+
 ## Phase 6: Conversational analyst
 
 Claude API on the server only. Claude gets tools (for example `get_monthly_summary`,

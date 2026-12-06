@@ -28,7 +28,8 @@ flowchart LR
 | ML service | `backend/app/ml/` | 3 |
 | Security: headers, rate limits | `backend/app/api/security.py` | 4 |
 | Your data: export and deletion | `backend/app/account.py`, `backend/app/api/routes/account.py` | 4 |
-| Migration runner | `backend/scripts/migrate.py` | 4 |
+| Migration runner | `backend/app/migrate.py`, `backend/scripts/migrate.py` | 4 |
+| Your rules | `backend/app/analytics/rules.py`, `backend/app/api/routes/rules.py` | 5 |
 | AI analyst and memory | `backend/app/ai/` | 6 |
 | Frontend | `frontend/` | 5 |
 
@@ -52,3 +53,4 @@ flowchart LR
 | `audit_log` | Append-only record of user edits |
 | `ml_model_runs` | Each classifier training run: data size, scores, accepted or not (Phase 3) |
 | `anomaly_feedback` | Unusual items the user dismissed or confirmed (Phase 3) |
+| `user_rules` | Rules the user taught the app, applied to past and future transactions |

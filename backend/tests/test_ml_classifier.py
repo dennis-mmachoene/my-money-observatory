@@ -1,3 +1,4 @@
+import pytest
 from sqlalchemy import func, select
 
 from app.db import session_scope
@@ -5,6 +6,8 @@ from app.etl.service import import_statement
 from app.ml import classifier
 from app.models import AuditLog, ModelRun, Transaction
 from tests.ml_helpers import long_history_csv
+
+pytestmark = pytest.mark.usefixtures("db")
 
 USER = "user-ml"
 

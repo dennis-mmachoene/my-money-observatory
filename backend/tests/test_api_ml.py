@@ -7,6 +7,8 @@ from app.main import app
 from app.models import AuditLog
 from tests.ml_helpers import long_history_csv
 
+pytestmark = pytest.mark.usefixtures("db")
+
 API = "/api/v1/ml"
 
 

@@ -1,6 +1,0 @@
-[
-  {"pattern": "my employer payroll ref", "category": "salary"},
-  {"pattern": "^mom\\b|^mama\\b", "category": "family_support"},
-  {"pattern": "corner shop near me", "category": "groceries"},
-  {"pattern": "favourite tavern", "category": "alcohol"}
-]

@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import App from "../App";
+import type { TransactionDetail } from "../lib/types";
 import { calls, fixtures, mockApi, renderApp } from "../test/utils";
 import Account from "./Account";
 import Future from "./Future";
@@ -225,5 +226,91 @@ describe("Your data", () => {
     renderApp(<Account />);
     expect(await screen.findByText("Transactions")).toBeInTheDocument();
     expect(screen.getByText("Bank accounts (masked)")).toBeInTheDocument();
+  });
+});
+
+describe("Rules", () => {
+  const tx = fixtures.txdetail.transaction;
+  const detailPath = `/api/v1/transactions/${tx.id}`;
+
+  it("offers a rule after a correction, and creates it for every similar payment", async () => {
+    let current = { ...fixtures.txdetail, transaction: { ...tx, merchant: "Zandi Spaza" } } as TransactionDetail;
+    const api = mockApi({
+      [`GET ${detailPath}`]: () => current,
+      [`PATCH ${detailPath}`]: (_u, init) => {
+        const body = JSON.parse(String(init.body));
+        current = {
+          ...current,
+          transaction: { ...current.transaction, category: body.category, category_source: "user" },
+          history: [{ at: "2026-12-05T10:00:00", action: "update", before: {}, after: {} }, ...current.history],
+        };
+        return { id: tx.id };
+      },
+      "POST /api/v1/rules/preview": () => ({ would_change: 35, description: "x", examples: [] }),
+      "POST /api/v1/rules": () => ({ rule: { id: "r1" }, changed: 35 }),
+    });
+    const user = userEvent.setup();
+    renderApp(<Transactions />);
+    const rows = await screen.findAllByRole("button", { name: /Pick n Pay|SMS|Zandi|Uber|ATM|Netflix|Payment/ });
+    await user.click(rows[0]!);
+    const dialog = await screen.findByRole("dialog", { name: "Transaction" });
+    await user.selectOptions(await within(dialog).findByRole("combobox", { name: /Category/ }), "groceries");
+    expect(await within(dialog).findByText(/Use Groceries for the other 35 payments to Zandi Spaza\?/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Yes, all 35" }));
+    expect(await within(dialog).findByRole("status")).toHaveTextContent("35 other transactions now use Groceries");
+    const post = api.mock.calls.find(([input, init]) => String(input).endsWith("/api/v1/rules") && init?.method === "POST")!;
+    expect(JSON.parse(String(post[1]!.body))).toEqual({ action: "category", category: "groceries", transaction_id: tx.id });
+  });
+
+  it("asks whether a named transfer is your own account", async () => {
+    const api = mockApi({
+      [`GET ${detailPath}`]: () => ({
+        ...fixtures.txdetail,
+        transaction: {
+          ...tx,
+          merchant: "D Mokoena",
+          needs_review: true,
+          review_reasons: ["Counterparty name matches yours; is this a transfer between your own accounts?"],
+        },
+      }),
+      "POST /api/v1/rules": () => ({ rule: { id: "r2" }, changed: 4 }),
+    });
+    const user = userEvent.setup();
+    renderApp(<Transactions />);
+    const rows = await screen.findAllByRole("button", { name: /Pick n Pay|SMS|Zandi|Uber|ATM|Netflix|Payment/ });
+    await user.click(rows[0]!);
+    const dialog = await screen.findByRole("dialog", { name: "Transaction" });
+    expect(await within(dialog).findByText("Is D Mokoena one of your own accounts?")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Yes, it's mine" }));
+    await waitFor(() => expect(calls(api)).toContain("POST /api/v1/rules"));
+    const post = api.mock.calls.find(([, init]) => init?.method === "POST")!;
+    expect(JSON.parse(String(post[1]!.body))).toEqual({ action: "own_account", transaction_id: tx.id, direction: "any" });
+  });
+
+  it("lists your rules and deletes one", async () => {
+    const rule = {
+      id: "r1",
+      action: "category",
+      category: "groceries",
+      category_label: "Groceries",
+      match_type: "merchant",
+      pattern: "zandi spaza",
+      label: "Zandi Spaza",
+      direction: "out",
+      source: "user",
+      transactions: 36,
+      created_at: "2026-12-05T10:00:00",
+      description: "Payments to Zandi Spaza: Groceries.",
+    };
+    const api = mockApi({
+      "GET /api/v1/rules": () => ({ rules: [rule], explanation: "" }),
+      "DELETE /api/v1/rules/r1": () => ({ deleted: "r1", changed: 36 }),
+    });
+    const user = userEvent.setup();
+    renderApp(<Account />);
+    expect(await screen.findByText(rule.description)).toBeInTheDocument();
+    expect(screen.getByText("36 transactions")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: `Delete rule: ${rule.description}` }));
+    await waitFor(() => expect(calls(api)).toContain("DELETE /api/v1/rules/r1"));
   });
 });

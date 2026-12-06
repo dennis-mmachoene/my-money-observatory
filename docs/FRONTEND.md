@@ -39,9 +39,9 @@ link: no password. Set the same project URL on the API (`MMO_SUPABASE_URL`). Eve
 | Spending | What kind of spending takes the most? Which categories? Where do you spend most often? How has each kind moved? Where does your money come from? |
 | Patterns | Habits (behaviour signals), What changed (compare two months), Unusual (anomalies, with "I know this one" and "Worth checking"), Repeating (subscriptions, bills, habits, income) |
 | Future | What might next month look like? Income and spending forecasts with tested ranges, real trends versus noise, month types, and whether each model has enough data |
-| Transactions | Search and filter; open one to change its category, mark it as a move between your own accounts, flag it, add a note, see which statement it came from and every change made to it |
+| Transactions | Search and filter; open one to change its category (then optionally do the same for every payment to that merchant), answer "is this your own account?", flag it, add a note, see which statement it came from and every change made to it |
 | Add statements | Upload CSV or PDF (several at once), with a plain summary of what was new, known or worth a look |
-| Your data | What is stored, the change history, download (JSON or CSV zip), delete everything |
+| Your data | What is stored, your rules (with delete), the change history, download (JSON or CSV zip), delete everything |
 
 ## Design
 

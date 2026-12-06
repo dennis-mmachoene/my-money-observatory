@@ -9,6 +9,7 @@ from pathlib import PurePath
 
 from sqlalchemy.exc import IntegrityError
 
+from app.analytics.rules import apply_rules
 from app.db import session_scope
 from app.etl.extract.capitec_csv import CsvFormatError, extract_capitec_csv, looks_like_capitec_csv
 from app.etl.extract.capitec_pdf import DEFAULT_MAX_PAGES, PdfFormatError, extract_capitec_pdf
@@ -78,7 +79,7 @@ def import_statement(user_id: str, filename: str, data: bytes, max_pdf_pages: in
     for attempt in (1, 2):
         try:
             with session_scope() as s:
-                return load_statement(
+                summary = load_statement(
                     s,
                     user_id=user_id,
                     filename=safe_name,
@@ -87,6 +88,9 @@ def import_statement(user_id: str, filename: str, data: bytes, max_pdf_pages: in
                     clean=clean,
                     warnings=warnings,
                 )
+                s.flush()
+                apply_rules(s, user_id)  # the user's own rules apply to new rows straight away
+                return summary
         except IntegrityError:
             # Another import for the same user committed overlapping rows at the
             # same moment. Retry once; the second pass sees them as duplicates.

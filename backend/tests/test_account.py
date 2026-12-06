@@ -16,8 +16,10 @@ from app import account
 from app.config import get_settings
 from app.db import session_scope
 from app.main import app
-from app.models import AnomalyFeedback, AuditLog, ModelRun, Transaction
+from app.models import AnomalyFeedback, AuditLog, ModelRun, Transaction, UserRule
 from tests.helpers import capitec_csv
+
+pytestmark = pytest.mark.usefixtures("db")
 
 SECRET = secrets.token_urlsafe(32)
 
@@ -43,6 +45,17 @@ def client(monkeypatch):
         with session_scope() as s:
             s.add(ModelRun(user_id="alice", kind="category_classifier", status="rejected", samples=1, metrics={}))
             s.add(AnomalyFeedback(user_id="alice", anomaly_key="tx:abc", status="dismissed"))
+            s.add(
+                UserRule(
+                    user_id="alice",
+                    action="category",
+                    category="groceries",
+                    match_type="contains",
+                    pattern="shop",
+                    direction="any",
+                    label="shop",
+                )
+            )
         yield c
     get_settings.cache_clear()
 
@@ -51,6 +64,7 @@ def test_summary_counts_own_rows(client):
     rows = client.get("/api/v1/account", headers=ALICE).json()["stored_rows"]
     assert rows["transactions"] == 5 and rows["imports"] == 1 and rows["transaction_sources"] == 5
     assert rows["ml_model_runs"] == 1 and rows["anomaly_feedback"] == 1 and rows["audit_log"] == 1
+    assert rows["user_rules"] == 1
 
 
 def test_json_export_has_everything_and_only_mine(client):
@@ -62,6 +76,7 @@ def test_json_export_has_everything_and_only_mine(client):
     assert len(tables["transactions"]) == 5
     assert {t["user_id"] for t in tables["transactions"]} == {"alice"}
     assert len(tables["transaction_sources"]) == 5
+    assert tables["user_rules"][0]["pattern"] == "shop"
     assert tables["transactions"][0]["amount_cents"] is not None
     assert any(row["user_note"] == "checked" for row in tables["transactions"])
     assert "bob" not in r.text

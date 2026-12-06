@@ -107,7 +107,7 @@ class Transaction(Base):
     bank_category: Mapped[str | None] = mapped_column(String(80))
     # Filled by the classifier (Phase 3) or by the user. User value always wins.
     category: Mapped[str | None] = mapped_column(String(80), index=True)
-    category_source: Mapped[str | None] = mapped_column(String(20))  # rule|model|user
+    category_source: Mapped[str | None] = mapped_column(String(20))  # rule|model|user_rule|user
     category_confidence: Mapped[float | None] = mapped_column()
     is_internal_transfer: Mapped[bool] = mapped_column(Boolean, default=False)
     needs_review: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -115,6 +115,8 @@ class Transaction(Base):
     user_note: Mapped[str | None] = mapped_column(Text)
     user_flag: Mapped[str | None] = mapped_column(String(20))  # suspicious|unfamiliar
     best_source: Mapped[str] = mapped_column(String(10))
+    # The user rule that last set this row's category or transfer status, if any.
+    rule_id: Mapped[str | None] = mapped_column(ForeignKey("user_rules.id", ondelete="SET NULL"), index=True)
     first_import_id: Mapped[str] = mapped_column(ForeignKey("imports.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
@@ -201,3 +203,26 @@ class AnomalyFeedback(Base):
     anomaly_key: Mapped[str] = mapped_column(String(120))  # tx:<id> or spike:<category>:<month>
     status: Mapped[str] = mapped_column(String(20))  # dismissed|confirmed
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class UserRule(Base):
+    """A rule the user taught the app, such as "payments to X are groceries" or "X is my own account".
+
+    Rules are applied to every past and future transaction that matches. A correction to a single
+    transaction still wins over a rule. Rules replace the old git-ignored local_rules.json file.
+    """
+
+    __tablename__ = "user_rules"
+    __table_args__ = (UniqueConstraint("user_id", "match_type", "pattern", "direction", name="uq_user_rule"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(36), index=True)
+    action: Mapped[str] = mapped_column(String(20))  # category|own_account|not_own_account
+    category: Mapped[str | None] = mapped_column(String(80))  # for action=category
+    match_type: Mapped[str] = mapped_column(String(10))  # merchant|contains|regex (regex: imported only)
+    pattern: Mapped[str] = mapped_column(String(200))  # lower case
+    direction: Mapped[str] = mapped_column(String(3), default="any")  # any|in|out
+    label: Mapped[str] = mapped_column(String(200))  # how to show it, e.g. the merchant as written
+    source: Mapped[str] = mapped_column(String(10), default="user")  # user|imported
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)

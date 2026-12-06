@@ -1,38 +1,65 @@
+"""Test setup.
+
+Database tests run only on a throwaway PostgreSQL named in MMO_TEST_DATABASE_URL (CI provides
+one). Without it they are skipped; tests that need no database always run. The fixture drops
+and recreates every table, so it refuses any URL that could be real data: a Supabase host, or a
+database whose name does not contain "test".
+"""
+
 from __future__ import annotations
 
 import os
 
 import pytest
 from sqlalchemy import create_engine
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.engine import make_url
 
 from app import db as db_module
 from app.api.security import limiter
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.db import Base
 
-# CI also runs the suite on Postgres by setting MMO_TEST_DATABASE_URL.
+# Never read backend/.env in tests: it holds your real Supabase URL and secrets.
+Settings.model_config["env_file"] = None
+
 PG_URL = os.environ.get("MMO_TEST_DATABASE_URL")
-_pg_engine = create_engine(PG_URL, pool_pre_ping=True) if PG_URL else None
+
+
+def _safe_test_url(raw: str) -> str:
+    url = make_url(raw)
+    host = (url.host or "").lower()
+    if "supabase" in host:
+        raise pytest.UsageError(
+            "MMO_TEST_DATABASE_URL points at Supabase. Tests drop tables: use a throwaway Postgres."
+        )
+    if "test" not in (url.database or "").lower():
+        raise pytest.UsageError("MMO_TEST_DATABASE_URL must name a database containing 'test' (tests drop tables).")
+    return raw
+
+
+_pg_engine = create_engine(_safe_test_url(PG_URL), pool_pre_ping=True) if PG_URL else None
 
 
 @pytest.fixture(autouse=True)
-def fresh_db(monkeypatch):
-    """Every test gets its own empty database."""
+def test_settings(monkeypatch):
+    """Every test: test mode, no sign-in configured, fresh rate limits."""
     monkeypatch.setenv("MMO_ENVIRONMENT", "test")
-    limiter.reset()  # rate limit counters are per process; start each test clean
-    monkeypatch.delenv("MMO_SUPABASE_JWT_SECRET", raising=False)
+    for name in ("MMO_SUPABASE_JWT_SECRET", "MMO_SUPABASE_URL", "MMO_DATABASE_URL"):
+        monkeypatch.delenv(name, raising=False)
+    limiter.reset()
     get_settings.cache_clear()
-    if _pg_engine is not None:
-        engine = _pg_engine
-        import app.models  # noqa: F401
+    yield
+    get_settings.cache_clear()
 
-        Base.metadata.drop_all(engine)
-    else:
-        engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    db_module.set_engine(engine)
-    db_module.init_db()
-    yield engine
+
+@pytest.fixture
+def db():
+    """An empty schema on the throwaway Postgres, rebuilt for each test."""
     if _pg_engine is None:
-        engine.dispose()
-    get_settings.cache_clear()
+        pytest.skip("needs a throwaway Postgres: set MMO_TEST_DATABASE_URL")
+    import app.models  # noqa: F401 - registers every table
+
+    Base.metadata.drop_all(_pg_engine)
+    Base.metadata.create_all(_pg_engine)
+    db_module.set_engine(_pg_engine)
+    yield _pg_engine

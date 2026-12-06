@@ -6,6 +6,8 @@ from app.etl.service import StatementImportError, import_statement
 from app.models import ImportRecord, PossibleDuplicate, Transaction, TransactionSource
 from tests.helpers import ACCOUNT, capitec_csv, capitec_pdf
 
+pytestmark = pytest.mark.usefixtures("db")
+
 USER = "user-a"
 
 

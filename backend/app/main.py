@@ -10,10 +10,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import account, analytics, imports, ml, transactions
+from app.api.routes import account, analytics, imports, ml, rules, transactions
 from app.api.security import SecurityMiddleware, rate_limit
 from app.config import get_settings
-from app.db import init_db
+from app.db import DatabaseConfigError, get_engine
+from app.migrate import MigrationError, pending
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger(__name__)
@@ -21,6 +22,20 @@ log = logging.getLogger(__name__)
 
 class UnsafeConfiguration(RuntimeError):
     pass
+
+
+def check_schema() -> None:
+    """Refuse to start without a database, or with migrations not yet applied."""
+    try:
+        waiting = pending(get_engine())
+    except DatabaseConfigError as exc:
+        raise UnsafeConfiguration(str(exc)) from exc
+    except MigrationError as exc:
+        raise UnsafeConfiguration(f"Database migrations problem: {exc}") from exc
+    if waiting:
+        raise UnsafeConfiguration(
+            f"The database is missing migrations: {', '.join(waiting)}. Run: python -m scripts.migrate"
+        )
 
 
 @asynccontextmanager
@@ -31,8 +46,8 @@ async def lifespan(_: FastAPI):
         for p in problems:
             log.error("unsafe production setting: %s", p)
         raise UnsafeConfiguration("Refusing to start: " + " ".join(problems))
-    if not settings.is_production:
-        init_db()  # production schema is managed by migrations (docs/DATABASE.md)
+    if settings.environment != "test":  # tests build their own throwaway schema
+        check_schema()
     yield
 
 
@@ -77,7 +92,7 @@ async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
 
 
 api_limits = [Depends(rate_limit("requests"))]
-for module in (imports, transactions, analytics, ml, account):
+for module in (imports, transactions, rules, analytics, ml, account):
     app.include_router(module.router, prefix="/api/v1", dependencies=api_limits)
 
 

@@ -4,7 +4,8 @@ How it works, in plain words:
 
 1. Training examples are transactions whose category we trust: every category the
    user set themselves (counted three times, because they are the ground truth),
-   and rule categories with confidence 0.8 or more. Rows the model labelled
+   rows set by one of the user's rules (counted twice), and built-in rule
+   categories with confidence 0.8 or more. Rows the model labelled
    earlier are never used for training, so it cannot learn from its own guesses.
 2. Text features: letter groups (3 to 5 characters) from the merchant and the
    cleaned description, so "PNP Fam" and "Pick n Pay Family" share evidence.
@@ -58,7 +59,9 @@ log = logging.getLogger(__name__)
 METHOD = "Machine learning: logistic regression on text and transaction features"
 TRUSTED_RULE_CONFIDENCE = 0.8
 APPLY_PROBABILITY = 0.85
-USER_WEIGHT = 3.0
+USER_WEIGHT = 3.0  # a one-off correction
+RULE_WEIGHT = 2.0  # a rule the user set: their intent, but applied broadly
+WEIGHTS = {"user": USER_WEIGHT, "user_rule": RULE_WEIGHT}
 MIN_MACRO_F1 = 0.6
 MIN_USER_HOLDOUT = 20  # corrected rows needed before we report accuracy on corrections
 PROTECTED_CATEGORIES = {"internal_transfer", "bank_fees", "interest"}
@@ -116,7 +119,7 @@ def training_set(session: Session, user_id: str) -> TrainingSet:
         for t in candidates
         if t.category in CATEGORIES
         and (
-            t.category_source == "user"
+            t.category_source in ("user", "user_rule")
             or (t.category_source == "rule" and (t.category_confidence or 0) >= TRUSTED_RULE_CONFIDENCE)
         )
     ]
@@ -126,7 +129,7 @@ def training_set(session: Session, user_id: str) -> TrainingSet:
     return TrainingSet(
         rows=chosen,
         labels=[t.category for t in chosen],
-        weights=[USER_WEIGHT if t.category_source == "user" else 1.0 for t in chosen],
+        weights=[WEIGHTS.get(t.category_source, 1.0) for t in chosen],
         from_user=[t.category_source == "user" for t in chosen],
         dropped_classes=dropped,
     )
@@ -260,7 +263,7 @@ def _apply(session: Session, user_id: str, ts: TrainingSet, dry_run: bool) -> li
     targets = [
         t
         for t in session.scalars(select(Transaction).where(Transaction.user_id == user_id)).all()
-        if t.category_source != "user"
+        if t.category_source not in ("user", "user_rule")
         and not t.is_internal_transfer
         and not t.is_fee
         and t.category not in PROTECTED_CATEGORIES

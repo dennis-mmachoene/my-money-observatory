@@ -11,6 +11,8 @@ from app.etl.service import safe_filename
 from app.main import app
 from tests.helpers import capitec_csv, capitec_pdf
 
+pytestmark = pytest.mark.usefixtures("db")
+
 
 @pytest.fixture
 def client():
@@ -115,8 +117,7 @@ def test_safe_production_settings_pass():
     [
         ({"supabase_url": None}, "MMO_SUPABASE_URL"),
         ({"supabase_url": "http://abc.supabase.co"}, "https"),
-        ({"database_url": "sqlite:///x.db"}, "Postgres"),
-        ({"database_url": "postgresql+psycopg://u:p@h/db"}, "sslmode"),
+        ({"database_url": None}, "MMO_DATABASE_URL"),
         ({"cors_origins": ["*"]}, "CORS"),
         ({"cors_origins": ["http://localhost:5173"]}, "CORS"),
     ],
@@ -128,7 +129,7 @@ def test_unsafe_production_settings_are_caught(override, fragment):
 
 def test_api_refuses_to_start_with_unsafe_production_settings(monkeypatch):
     monkeypatch.setenv("MMO_ENVIRONMENT", "production")
-    monkeypatch.setenv("MMO_DATABASE_URL", "sqlite:///x.db")
+    monkeypatch.delenv("MMO_DATABASE_URL", raising=False)
     get_settings.cache_clear()
     with pytest.raises(RuntimeError, match="Refusing to start"), TestClient(app):
         pass

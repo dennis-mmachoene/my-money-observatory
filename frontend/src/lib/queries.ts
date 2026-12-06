@@ -18,6 +18,9 @@ import type {
   Monthly,
   Overview,
   Recurring,
+  Rule,
+  RulePreview,
+  RuleRequest,
   Transaction,
   TransactionDetail,
   TransactionPage,
@@ -57,7 +60,7 @@ export interface TransactionFilters {
   date_to?: string;
   needs_review?: boolean;
   flagged?: boolean;
-  category_source?: "rule" | "model" | "user" | "";
+  category_source?: "rule" | "model" | "user_rule" | "user" | "";
 }
 
 export const PAGE_SIZE = 50;
@@ -82,7 +85,7 @@ export const useAudit = (offset = 0) =>
   useQuery({ queryKey: ["audit", offset], queryFn: () => get<AuditPage>(`/account/audit${qs({ limit: 50, offset })}`) });
 
 /** Everything computed from transactions: refetch after data changes. */
-const DERIVED = ["overview", "monthly", "behaviour", "category-trends", "compare", "anomalies", "recurring", "forecast", "clusters", "trends", "ml-status", "transactions", "account", "audit"];
+const DERIVED = ["rules", "overview", "monthly", "behaviour", "category-trends", "compare", "anomalies", "recurring", "forecast", "clusters", "trends", "ml-status", "transactions", "account", "audit"];
 
 function useInvalidateAll() {
   const client = useQueryClient();
@@ -142,5 +145,41 @@ export function useDeleteAll() {
   return useMutation({
     mutationFn: (confirm: string) => del<{ deleted: Record<string, number>; explanation: string }>("/account", { confirm }),
     onSuccess: () => client.invalidateQueries(),
+  });
+}
+
+export const useRules = () =>
+  useQuery({ queryKey: ["rules"], queryFn: () => get<{ rules: Rule[]; explanation: string }>("/rules") });
+
+/** What a rule would change, before saving it. */
+export const useRulePreview = (body: RuleRequest | null) =>
+  useQuery({
+    queryKey: ["rule-preview", body],
+    queryFn: () => post<RulePreview>("/rules/preview", body),
+    enabled: body !== null,
+    staleTime: 0,
+  });
+
+export function useCreateRule() {
+  const client = useQueryClient();
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: (body: RuleRequest) => post<{ rule: Rule; changed: number }>("/rules", body),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ["transaction"] });
+      await invalidate();
+    },
+  });
+}
+
+export function useDeleteRule() {
+  const client = useQueryClient();
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: (id: string) => del<{ deleted: string; changed: number }>(`/rules/${id}`),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ["transaction"] });
+      await invalidate();
+    },
   });
 }
