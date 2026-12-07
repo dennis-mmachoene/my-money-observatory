@@ -1,0 +1,121 @@
+"""The analyst's tools: correct, private, and every amount pre-formatted."""
+
+import json
+
+import pytest
+
+from app.ai.agent import to_cents, verify_figures
+from app.ai.privacy import Aliases
+from app.ai.tools import HANDLERS, RAND_RE, TOOLS, Context, money, run_tool
+from tests.analytics_helpers import frame, month_of_life
+
+PEOPLE = ("Zandi Mokoena",)
+
+
+def _ctx() -> Context:
+    rows = []
+    for y in (2024, 2025):
+        for m in range(1, 13):
+            month = f"{y}-{m:02d}"
+            rows += month_of_life(
+                month,
+                takeaways=800 + 40 * m,
+                extra=[
+                    (f"{month}-12", "Immediate Payment: Zandi Mokoena", -500, "family_support", "instant_payment",
+                     "Zandi Mokoena"),
+                ],
+            )  # fmt: skip
+    rows.append(("2025-12-20", "Hi-Fi Corp", -15000, "home_goods", "card_purchase", "Hi-Fi Corp"))
+    df = frame(rows)
+    return Context(df=df, aliases=Aliases(df))
+
+
+@pytest.fixture(scope="module")
+def ctx():
+    return _ctx()
+
+
+def test_every_defined_tool_has_a_handler():
+    assert {t["name"] for t in TOOLS} == set(HANDLERS)
+    for t in TOOLS:
+        assert t["input_schema"]["type"] == "object" and len(t["description"]) > 20
+
+
+@pytest.mark.parametrize(
+    "name,args",
+    [
+        ("data_overview", {}),
+        ("monthly_totals", {}),
+        ("monthly_totals", {"from_month": "2025-01", "to_month": "2025-06"}),
+        ("spending_breakdown", {}),
+        ("spending_breakdown", {"period": "2025-01:2025-03"}),
+        ("income_breakdown", {"period": "2025-05"}),
+        ("compare_periods", {"period_a": "2025-01:2025-03", "period_b": "2025-07:2025-09", "scope": "food"}),
+        ("find_transactions", {"payee": "Person 1"}),
+        ("find_transactions", {"category": "takeaways", "period": "2025-03", "direction": "out", "limit": 3}),
+        ("recurring_payments", {}),
+        ("unusual_payments", {"days": 365}),
+        ("forecast", {"horizon": 2}),
+        ("financial_health", {}),
+        ("habits", {}),
+        ("category_trend", {"category": "takeaways", "months": 6}),
+    ],
+)
+def test_tools_run_and_never_leak_names(ctx, name, args):
+    text, is_error = run_tool(ctx, name, args)
+    assert not is_error, text
+    data = json.loads(text)
+    assert "basis" in data
+    for person in PEOPLE:
+        assert person.lower() not in text.lower()
+    assert "Immediate Payment" not in text  # raw descriptions are never sent
+
+
+def test_amounts_are_formatted_and_remembered(ctx):
+    text, _ = run_tool(ctx, "spending_breakdown", {"period": "2025-03"})
+    data = json.loads(text)
+    assert data["total_spent"].startswith("R")
+    assert data["total_spent"] in ctx.figures
+    groceries = next(c for c in data["by_category"] if c["category"] == "groceries")
+    assert groceries["total"] == "R3 000.00"
+
+
+def test_find_transactions_by_alias_totals_every_match(ctx):
+    data = json.loads(run_tool(ctx, "find_transactions", {"payee": "Person 1", "limit": 2})[0])
+    assert data["matching_transactions"] == 24
+    assert data["total_out"] == "R12 000.00"
+    assert len(data["newest"]) == 2 and data["newest"][0]["payee"] == "Person 1"
+
+
+@pytest.mark.parametrize(
+    "name,args,message",
+    [
+        ("spending_breakdown", {"period": "March"}, "must look like"),
+        ("spending_breakdown", {"period": "2025-05:2025-01"}, "before it starts"),
+        ("find_transactions", {"category": "yachts"}, "Unknown category"),
+        ("compare_periods", {"period_a": "2025-01"}, "Give both"),
+        ("category_trend", {}, "category"),
+        ("no_such_tool", {}, "no tool"),
+    ],
+)
+def test_bad_calls_return_errors_the_model_can_fix(ctx, name, args, message):
+    text, is_error = run_tool(ctx, name, args)
+    assert is_error and message in text
+
+
+def test_money_converts_only_money_keys():
+    out = money({"total": 123456, "share_pct": 12.5, "count": 3, "spending_by_group": {"fees": 1000}})
+    assert out == {"total": "R1 234.56", "share_pct": 12.5, "count": 3, "spending_by_group": {"fees": "R10.00"}}
+
+
+def test_rand_amounts_are_found_in_text():
+    text = "You spent R1 234.56, then R1,234.56, then R500 and R 20.00; -R3 000.00 left."
+    assert RAND_RE.findall(text) == ["R1 234.56", "R1,234.56", "R500", "R 20.00", "-R3 000.00"]
+    assert to_cents("R1,234.56") == 123456 and to_cents("R500") == 50000
+
+
+def test_verify_figures():
+    known = {"R1 234.56", "R500.00"}
+    assert verify_figures("You spent R1 234.56 and R1234.56 and R500.", known) == []
+    assert verify_figures("About R1 235 a month.", known) == []  # whole-rand rounding of a known figure
+    assert verify_figures("Maybe R9 999.00 or R1 240.", known) == ["R9 999.00", "R1 240"]

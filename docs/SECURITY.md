@@ -76,6 +76,7 @@ Per signed-in user, sliding window:
 | Model training | 10 per hour | `MMO_RATE_LIMIT_TRAINING_PER_HOUR` |
 | Data exports | 10 per hour | `MMO_RATE_LIMIT_EXPORTS_PER_HOUR` |
 | All API requests | 300 per minute | `MMO_RATE_LIMIT_REQUESTS_PER_MINUTE` |
+| Questions to the analyst | 30 per hour | `MMO_RATE_LIMIT_QUESTIONS_PER_HOUR` |
 
 Over the limit: HTTP 429 with a `Retry-After` header. Counters live in the API process's memory.
 That suits one API process, which is how this app runs. Several processes would each count separately;
@@ -141,10 +142,18 @@ Every push and pull request: gitleaks secret scan, a check that no statement or 
 committed, `pip-audit` on dependencies, Dependabot for library and action updates, and the full test
 suite on a throwaway Postgres for every Python version (including migrations and the lockdown).
 
-## The AI analyst (Phase 6)
+## The analyst (Phase 6)
 
-- The Claude API key lives on the server only.
-- Claude never receives raw statements, account numbers or the full transaction table. It calls backend
-  tools that return aggregated results or small, specific transaction lists for the signed-in user.
-- Every tool checks the user id from the verified token, not from anything the model says.
-- Outputs are labelled as educational analysis, not financial advice.
+Full detail in [ANALYST.md](ANALYST.md).
+
+- The Anthropic API key lives on the server only (`MMO_ANTHROPIC_API_KEY`). Without it the analyst is off.
+- Claude never receives statement files, raw descriptions, account numbers, the full transaction table
+  or people's names. People appear as "Person 1", "Person 2"; your employer as "Your employer".
+- Tools are read-only and run for the user in the verified sign-in token, never a user Claude names.
+- Every rand amount in an answer is checked against the tool results. Anything else is shown as
+  "Not checked" next to the answer.
+- Cost and abuse limits: a daily token budget per person (`MMO_AI_DAILY_TOKEN_BUDGET`) and an hourly
+  question limit (`MMO_RATE_LIMIT_QUESTIONS_PER_HOUR`).
+- If the Anthropic API fails, the person sees a plain message; the error class goes to the log, never
+  the response. Nothing from a failed question is saved.
+- Answers are labelled as educational analysis, not financial advice.

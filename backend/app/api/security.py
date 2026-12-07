@@ -127,6 +127,7 @@ BUCKETS: dict[str, tuple[str, int]] = {
     "uploads": ("rate_limit_uploads_per_hour", 3600),
     "training": ("rate_limit_training_per_hour", 3600),
     "exports": ("rate_limit_exports_per_hour", 3600),
+    "questions": ("rate_limit_questions_per_hour", 3600),
 }
 
 

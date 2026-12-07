@@ -409,3 +409,42 @@ export interface RulePreview {
   description: string;
   examples: { id: string; date: string; description: string; amount_cents: number }[];
 }
+
+// ---- Analyst (Phase 6)
+
+export interface AnalystStatus {
+  configured: boolean;
+  model: string | null;
+  daily_allowance_used_pct: number;
+  disclaimer: string;
+}
+
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  updated_at: string;
+}
+
+export interface AnalystMessage {
+  id: number;
+  role: "user" | "assistant";
+  text: string;
+  /** Rand amounts in the answer that no tool produced. Shown as a warning. */
+  unchecked: string[];
+  tools_used: string[];
+  created_at: string;
+}
+
+export interface ConversationDetail {
+  id: string;
+  title: string;
+  messages: AnalystMessage[];
+  disclaimer: string;
+}
+
+export interface AskResult {
+  conversation_id: string;
+  title: string;
+  message: AnalystMessage;
+  disclaimer: string;
+}

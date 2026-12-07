@@ -13,6 +13,7 @@ const Future = lazy(() => import("./pages/Future"));
 const Transactions = lazy(() => import("./pages/Transactions"));
 const Upload = lazy(() => import("./pages/Upload"));
 const Account = lazy(() => import("./pages/Account"));
+const Ask = lazy(() => import("./pages/Ask"));
 
 function NotFound() {
   return (
@@ -36,6 +37,7 @@ export default function App() {
           <Route path="/patterns" element={<Patterns />} />
           <Route path="/future" element={<Future />} />
           <Route path="/transactions" element={<Transactions />} />
+          <Route path="/ask" element={<Ask />} />
           <Route path="/upload" element={<Upload />} />
           <Route path="/account" element={<Account />} />
           <Route path="*" element={<NotFound />} />

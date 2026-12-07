@@ -3,6 +3,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { del, get, patch, post, qs } from "./api";
 import type {
   AccountSummary,
+  AnalystStatus,
+  AskResult,
   Anomalies,
   AuditPage,
   Behaviour,
@@ -11,6 +13,8 @@ import type {
   CategoryTrends,
   Clusters,
   Compare,
+  ConversationDetail,
+  ConversationSummary,
   Forecast,
   ImportRecord,
   ImportSummary,
@@ -181,5 +185,50 @@ export function useDeleteRule() {
       await client.invalidateQueries({ queryKey: ["transaction"] });
       await invalidate();
     },
+  });
+}
+
+// ---- Analyst
+
+export const useAnalystStatus = () =>
+  useQuery({ queryKey: ["analyst-status"], queryFn: () => get<AnalystStatus>("/analyst/status") });
+export const useConversations = () =>
+  useQuery({
+    queryKey: ["conversations"],
+    queryFn: () => get<{ conversations: ConversationSummary[] }>("/analyst/conversations"),
+  });
+export const useConversation = (id: string | null) =>
+  useQuery({
+    queryKey: ["conversation", id],
+    queryFn: () => get<ConversationDetail>(`/analyst/conversations/${encodeURIComponent(id!)}`),
+    enabled: Boolean(id),
+  });
+
+export function useAsk() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { question: string; conversation_id?: string | null }) =>
+      post<AskResult>("/analyst/ask", { question: body.question, conversation_id: body.conversation_id ?? undefined }),
+    onSuccess: async (result) => {
+      const id = result.conversation_id;
+      await Promise.all([
+        // Fetch the conversation now, so a new one shows straight away instead of loading again.
+        client.fetchQuery({
+          queryKey: ["conversation", id],
+          queryFn: () => get<ConversationDetail>(`/analyst/conversations/${encodeURIComponent(id)}`),
+          staleTime: 0,
+        }),
+        client.invalidateQueries({ queryKey: ["conversations"] }),
+        client.invalidateQueries({ queryKey: ["analyst-status"] }),
+      ]);
+    },
+  });
+}
+
+export function useDeleteConversation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => del<{ deleted: string }>(`/analyst/conversations/${encodeURIComponent(id)}`),
+    onSuccess: () => Promise.all(["conversations", "audit", "account"].map((k) => client.invalidateQueries({ queryKey: [k] }))),
   });
 }

@@ -30,7 +30,7 @@ flowchart LR
 | Your data: export and deletion | `backend/app/account.py`, `backend/app/api/routes/account.py` | 4 |
 | Migration runner | `backend/app/migrate.py`, `backend/scripts/migrate.py` | 4 |
 | Your rules | `backend/app/analytics/rules.py`, `backend/app/api/routes/rules.py` | 5 |
-| AI analyst and memory | `backend/app/ai/` | 6 |
+| Analyst: privacy, tools, conversation loop | `backend/app/ai/`, `backend/app/api/routes/analyst.py` | 6 |
 | Frontend | `frontend/` | 5 |
 
 ## Rules that hold everywhere
@@ -54,3 +54,5 @@ flowchart LR
 | `ml_model_runs` | Each classifier training run: data size, scores, accepted or not (Phase 3) |
 | `anomaly_feedback` | Unusual items the user dismissed or confirmed (Phase 3) |
 | `user_rules` | Rules the user taught the app, applied to past and future transactions |
+| `conversations` | Conversations with the analyst (Phase 6) |
+| `conversation_messages` | Each question and answer, tools used, checked amounts, tokens (Phase 6) |

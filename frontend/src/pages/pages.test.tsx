@@ -5,6 +5,7 @@ import App from "../App";
 import type { TransactionDetail } from "../lib/types";
 import { calls, fixtures, mockApi, renderApp } from "../test/utils";
 import Account from "./Account";
+import Ask from "./Ask";
 import Future from "./Future";
 import Home from "./Home";
 import Patterns from "./Patterns";
@@ -60,6 +61,7 @@ describe("Navigation", () => {
     expect(within(bottom).getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "Spending", "Patterns", "Future", "Transactions"]);
     expect(screen.getByRole("link", { name: "Skip to content" })).toHaveAttribute("href", "#main");
     expect(screen.getByText(/Local mode/)).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Ask" })[0]).toHaveAttribute("href", "/ask");
   });
 });
 
@@ -312,5 +314,76 @@ describe("Rules", () => {
     expect(screen.getByText("36 transactions")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: `Delete rule: ${rule.description}` }));
     await waitFor(() => expect(calls(api)).toContain("DELETE /api/v1/rules/r1"));
+  });
+});
+
+describe("Ask", () => {
+  const answer = (over: Partial<{ text: string; unchecked: string[] }> = {}) => ({
+    id: 2,
+    role: "assistant" as const,
+    text: "You spent R3 000.00 on groceries.\n\n- Most of it at Pick n Pay\n- Zandi got R500.00",
+    unchecked: [],
+    tools_used: ["spending_breakdown"],
+    created_at: "2026-12-06T10:00:00Z",
+    ...over,
+  });
+  const detail = (over = {}) => ({
+    id: "c1",
+    title: "Where did my money go?",
+    disclaimer: "Educational analysis of your own data.",
+    messages: [{ id: 1, role: "user", text: "Where did my money go?", unchecked: [], tools_used: [], created_at: "2026-12-06T10:00:00Z" }, answer(over)],
+  });
+
+  it("says how to switch it on when there is no key", async () => {
+    mockApi({ "GET /api/v1/analyst/status": () => ({ configured: false, model: null, daily_allowance_used_pct: 0, disclaimer: "" }) });
+    renderApp(<Ask />, "/ask");
+    expect(await screen.findByRole("heading", { name: "The analyst is switched off" })).toBeInTheDocument();
+    expect(screen.getByText("MMO_ANTHROPIC_API_KEY")).toBeInTheDocument();
+  });
+
+  it("asks a question and shows the answer with its checks", async () => {
+    const api = mockApi({
+      "POST /api/v1/analyst/ask": () => ({ conversation_id: "c1", title: "Where did my money go?", message: answer(), disclaimer: "" }),
+      "GET /api/v1/analyst/conversations/c1": () => detail(),
+    });
+    const user = userEvent.setup();
+    renderApp(<Ask />, "/ask");
+    await user.type(await screen.findByRole("textbox", { name: "Your question" }), "Where did my money go?");
+    await user.click(screen.getByRole("button", { name: "Ask" }));
+    expect(await screen.findByText(/You spent R3 000.00 on groceries/)).toBeInTheDocument();
+    expect(screen.getByText("Most of it at Pick n Pay")).toBeInTheDocument(); // the list is a real list
+    expect(screen.getByText(/Every amount was checked/)).toBeInTheDocument();
+    expect(screen.getByText(/Looked at: spending breakdown/)).toBeInTheDocument();
+    const post = api.mock.calls.find(([, init]) => init?.method === "POST")!;
+    expect(JSON.parse(String(post[1]!.body))).toEqual({ question: "Where did my money go?" });
+  });
+
+  it("warns about amounts that did not come from your data", async () => {
+    mockApi({ "GET /api/v1/analyst/conversations/c1": () => detail({ text: "You could save R4 321.00.", unchecked: ["R4 321.00"] }) });
+    renderApp(<Ask />, "/ask?c=c1");
+    expect(await screen.findByText(/Not checked: R4 321.00/)).toBeInTheDocument();
+    expect(screen.queryByText(/Every amount was checked/)).not.toBeInTheDocument();
+  });
+
+  it("asks a suggested question in one tap", async () => {
+    const api = mockApi({
+      "POST /api/v1/analyst/ask": () => ({ conversation_id: "c1", title: "t", message: answer(), disclaimer: "" }),
+      "GET /api/v1/analyst/conversations/c1": () => detail(),
+    });
+    const user = userEvent.setup();
+    renderApp(<Ask />, "/ask");
+    await user.click(await screen.findByRole("button", { name: "Am I spending more than I earn?" }));
+    await waitFor(() => expect(calls(api)).toContain("POST /api/v1/analyst/ask"));
+  });
+
+  it("deletes a past conversation", async () => {
+    const api = mockApi({
+      "GET /api/v1/analyst/conversations": () => ({ conversations: [{ id: "c1", title: "Where did my money go?", updated_at: "2026-12-06T10:00:00Z" }] }),
+      "DELETE /api/v1/analyst/conversations/c1": () => ({ deleted: "c1" }),
+    });
+    const user = userEvent.setup();
+    renderApp(<Ask />, "/ask");
+    await user.click(await screen.findByRole("button", { name: "Delete conversation: Where did my money go?" }));
+    await waitFor(() => expect(calls(api)).toContain("DELETE /api/v1/analyst/conversations/c1"));
   });
 });

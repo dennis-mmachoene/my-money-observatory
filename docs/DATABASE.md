@@ -40,7 +40,7 @@ API left on, reads nothing. CI proves this against simulated Supabase roles.
 ## Migrations
 
 Schema changes are numbered SQL files in `backend/migrations/` (`001_initial.sql`, `002_ml.sql`,
-`003_rules_and_lockdown.sql`, ...). `python -m scripts.migrate` applies, in order, every file not yet
+`003_rules_and_lockdown.sql`, `004_analyst.sql`, ...). `python -m scripts.migrate` applies, in order, every file not yet
 applied and records each with a checksum in `schema_migrations`. Each file runs in one transaction with
 its record: if it fails, the runner says which file and why, and nothing from it is kept.
 
