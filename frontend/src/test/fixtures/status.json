@@ -59,5 +59,6 @@
  ],
  "classifier_last_run": null,
  "user_corrections": 0,
+ "learns_automatically": true,
  "disclaimer": "Educational analysis only. Not financial, investment or tax advice. Forecasts and model outputs are estimates and can be wrong."
-}
+}

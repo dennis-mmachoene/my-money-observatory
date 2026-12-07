@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import desc, func, or_, select
 from sqlalchemy.orm import Session
@@ -13,6 +13,7 @@ from app.analytics.categories import CATEGORIES, categorise
 from app.analytics.rules import CATEGORY_QUESTIONS, TRANSFER_QUESTIONS, settle
 from app.api.auth import CurrentUser, get_current_user
 from app.db import get_session
+from app.ml import autolearn
 from app.models import AuditLog, ImportRecord, Transaction, TransactionSource
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
@@ -188,6 +189,7 @@ AUDITED = ("category", "category_source", "is_internal_transfer", "user_note", "
 def update_transaction(
     transaction_id: str,
     body: TransactionUpdate,
+    background: BackgroundTasks,
     user: CurrentUser = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> dict:
@@ -232,4 +234,6 @@ def update_transaction(
                 user_id=user.id, entity="transaction", entity_id=tx.id, action="update", before=before, after=after
             )
         )
+    if (after["category"], after["is_internal_transfer"]) != (before["category"], before["is_internal_transfer"]):
+        autolearn.schedule(background, user.id, "correction", session)
     return {"id": tx.id, **after}

@@ -56,6 +56,23 @@ model`, flagged for review, and audited. `dry_run=true` shows the changes withou
 **Storage.** The model is retrained on demand and not saved to disk, so it always reflects your
 latest corrections and no pickled code is ever loaded. Each run's scores are kept in `ml_model_runs`.
 
+**Learning by itself** (`autolearn.py`). Nobody has to press a button. The model trains again in the
+background, after the response is sent:
+
+| When | Why |
+|---|---|
+| An upload added new transactions | New examples, and new rows the rules were unsure about |
+| You corrected 5 or more categories since the last run (one by one, or with a rule) | Your corrections are the strongest examples |
+| You deleted a rule that had changed transactions | So the model forgets what that rule taught it |
+
+Every safety rule above still applies: the model is tested on your past data and only used if it beats
+the built-in rules, it only changes rows the rules were unsure about, and it never touches a category you
+set. Each person's runs take turns (a Postgres advisory lock, so this holds across server processes), and
+a run only starts if something is new since the last one began. Eight uploads in a row lead to one or two
+trainings, and none is missed. A failure is logged and never affects the upload or correction that
+started it. The Future screen shows when it last learned and why, and keeps a **Learn now** button.
+Switch it off with `MMO_AUTO_LEARN=false`.
+
 ## Unusual payments (`anomalies.py`)
 
 Three detectors, each named in the results:

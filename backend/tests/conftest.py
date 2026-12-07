@@ -42,8 +42,10 @@ _pg_engine = create_engine(_safe_test_url(PG_URL), pool_pre_ping=True) if PG_URL
 
 @pytest.fixture(autouse=True)
 def test_settings(monkeypatch):
-    """Every test: test mode, no sign-in configured, fresh rate limits."""
+    """Every test: test mode, no sign-in configured, no background learning, fresh rate limits."""
     monkeypatch.setenv("MMO_ENVIRONMENT", "test")
+    # Background learning would relabel rows behind other tests' backs; its own tests switch it on.
+    monkeypatch.setenv("MMO_AUTO_LEARN", "false")
     for name in ("MMO_SUPABASE_JWT_SECRET", "MMO_SUPABASE_URL", "MMO_DATABASE_URL"):
         monkeypatch.delenv(name, raising=False)
     limiter.reset()

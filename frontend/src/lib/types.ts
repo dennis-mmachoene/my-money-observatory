@@ -275,8 +275,17 @@ export type Trends = Maybe<{ method: string; months: number; items: TrendItem[];
 
 export interface ModelStatus extends Disclaimed {
   models: { name: string; method: string; have: number; need: number; unit: string; ready: boolean }[];
-  classifier_last_run: { status: string; at: string; samples: number; applied: number; metrics: Record<string, unknown> } | null;
+  classifier_last_run: {
+    status: string;
+    at: string;
+    samples: number;
+    applied: number;
+    metrics: Record<string, unknown>;
+    /** What started the run: the Learn button, an upload, corrections, or a deleted rule. */
+    trigger: "manual" | "upload" | "correction" | "rule_removed";
+  } | null;
   user_corrections: number;
+  learns_automatically: boolean;
 }
 
 export interface CategoriseResult extends Disclaimed {

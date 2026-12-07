@@ -387,3 +387,18 @@ describe("Ask", () => {
     await waitFor(() => expect(calls(api)).toContain("DELETE /api/v1/analyst/conversations/c1"));
   });
 });
+
+describe("Learning", () => {
+  it("says the category model learns by itself and when it last did", async () => {
+    mockApi({
+      "GET /api/v1/ml/status": () => ({
+        ...fixtures.status,
+        classifier_last_run: { status: "accepted", at: "2026-12-07T19:10:00Z", samples: 900, applied: 42, metrics: {}, trigger: "upload" },
+      }),
+    });
+    renderApp(<Future />, "/future");
+    expect(await screen.findByRole("heading", { name: "The category model learns by itself" })).toBeInTheDocument();
+    expect(screen.getByText(/automatically, after an upload\. It passed its test and is in use and changed 42 transaction/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Learn now" })).toBeInTheDocument();
+  });
+});

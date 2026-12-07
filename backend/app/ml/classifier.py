@@ -37,6 +37,7 @@ import logging
 import math
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 
 import numpy as np
 import pandas as pd
@@ -191,13 +192,25 @@ def _accepted(metrics: dict) -> tuple[bool, str]:
     return True, "It beat the baseline and met the quality bar."
 
 
-def train_and_apply(session: Session, user_id: str, dry_run: bool = False) -> dict:
-    """Train, evaluate and (if trusted) re-categorise uncertain rows. Records a ModelRun."""
+def train_and_apply(session: Session, user_id: str, dry_run: bool = False, trigger: str = "manual") -> dict:
+    """Train, evaluate and (if trusted) re-categorise uncertain rows. Records a ModelRun.
+
+    trigger: "manual" (the Learn button), "upload" or "correction" (automatic, see autolearn.py).
+    The run is dated when it starts, so anything added while it trains counts as new next time.
+    """
+    started = datetime.now(UTC)
     ts = training_set(session, user_id)
     classes = len(set(ts.labels))
     user_rows = sum(ts.from_user)
     if len(ts.rows) < MIN.classifier_rows or classes < MIN.classifier_classes:
-        run = ModelRun(user_id=user_id, kind="category_classifier", status="insufficient_data", samples=len(ts.rows))
+        run = ModelRun(
+            user_id=user_id,
+            kind="category_classifier",
+            status="insufficient_data",
+            samples=len(ts.rows),
+            metrics={"trigger": trigger},
+            created_at=started,
+        )
         session.add(run)
         return {
             **unavailable(
@@ -216,6 +229,7 @@ def train_and_apply(session: Session, user_id: str, dry_run: bool = False) -> di
             "your_corrections_used": user_rows,
             "categories_learned": classes,
             "categories_too_rare": ts.dropped_classes,
+            "trigger": trigger,
         }
     )
     changes: list[dict] = []
@@ -228,6 +242,7 @@ def train_and_apply(session: Session, user_id: str, dry_run: bool = False) -> di
         samples=len(ts.rows),
         metrics=metrics,
         applied=0 if dry_run else len(changes),
+        created_at=started,
     )
     session.add(run)
     if changes and not dry_run:
