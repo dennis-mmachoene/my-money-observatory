@@ -62,6 +62,8 @@ const ROUTES: [RegExp, Handler][] = [
   [/^\/api\/v1\/account$/, () => account],
   [/^\/api\/v1\/account\/audit$/, () => audit],
   [/^\/api\/v1\/rules$/, () => ({ rules: [], explanation: "" })],
+  [/^\/api\/v1\/analyst\/status$/, () => ({ configured: true, model: "claude-sonnet-5-5", daily_allowance_used_pct: 0, disclaimer: "Educational analysis of your own data." })],
+  [/^\/api\/v1\/analyst\/conversations$/, () => ({ conversations: [] })],
 ];
 
 function json(body: unknown, status = 200, headers: Record<string, string> = {}) {

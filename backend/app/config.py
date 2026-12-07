@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -34,11 +34,18 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173"]
     dev_user_id: str = "00000000-0000-0000-0000-000000000001"
 
+    # The analyst (Phase 6). Off until an Anthropic API key is set. The key stays on the server.
+    anthropic_api_key: SecretStr | None = None
+    anthropic_model: str = "claude-sonnet-5-5"
+    # Most tokens one person can use with the analyst per day (UTC). Protects your Anthropic bill.
+    ai_daily_token_budget: int = 400_000
+
     # Rate limits per signed-in user (requests per window). See app/api/security.py.
     rate_limit_uploads_per_hour: int = 30
     rate_limit_training_per_hour: int = 10
     rate_limit_exports_per_hour: int = 10
     rate_limit_requests_per_minute: int = 300
+    rate_limit_questions_per_hour: int = 30
 
     @property
     def is_production(self) -> bool:
@@ -51,6 +58,10 @@ class Settings(BaseSettings):
     @property
     def jwks_url(self) -> str | None:
         return f"{self.jwt_issuer}/.well-known/jwks.json" if self.jwt_issuer else None
+
+    @property
+    def analyst_configured(self) -> bool:
+        return self.anthropic_api_key is not None and bool(self.anthropic_api_key.get_secret_value())
 
     @property
     def auth_configured(self) -> bool:

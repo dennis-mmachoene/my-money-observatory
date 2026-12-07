@@ -226,3 +226,34 @@ class UserRule(Base):
     source: Mapped[str] = mapped_column(String(10), default="user")  # user|imported
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+
+class Conversation(Base):
+    """A conversation with the analyst (Phase 6)."""
+
+    __tablename__ = "conversations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(36), index=True)
+    title: Mapped[str] = mapped_column(String(80), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class ConversationMessage(Base):
+    """One question or answer. Answers are stored with real names; Claude only ever saw aliases."""
+
+    __tablename__ = "conversation_messages"
+    __table_args__ = (Index("ix_conversation_messages_user_created", "user_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[str] = mapped_column(String(36))
+    role: Mapped[str] = mapped_column(String(10))  # user|assistant
+    text: Mapped[str] = mapped_column(Text)
+    figures: Mapped[list] = mapped_column(JSON, default=list)  # rand amounts the tools produced for this answer
+    unchecked: Mapped[list] = mapped_column(JSON, default=list)  # amounts in the answer that no tool produced
+    tools_used: Mapped[list] = mapped_column(JSON, default=list)
+    model: Mapped[str | None] = mapped_column(String(60))
+    tokens: Mapped[int] = mapped_column(Integer, default=0)  # counts towards the daily allowance
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

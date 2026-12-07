@@ -1,4 +1,4 @@
-import { Upload } from "lucide-react";
+import { MessageCircleQuestion, Upload } from "lucide-react";
 import { Link } from "react-router";
 import { ChartCard } from "../charts/ChartCard";
 import { InOutChart } from "../charts/charts";
@@ -103,6 +103,14 @@ function HomeBody({ o }: { o: Overview }) {
         <HealthCard o={o} />
         <WorthALook />
       </div>
+
+      <Card tone="brand">
+        <h2 className="text-lg font-semibold">Have a question these charts do not answer?</h2>
+        <p className="mt-1 max-w-prose text-muted">Ask in plain words, such as "why was March so expensive?". The answer comes from your own statements.</p>
+        <Link to="/ask" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand px-4 font-semibold text-on-brand">
+          <MessageCircleQuestion aria-hidden size={18} /> Ask about your money
+        </Link>
+      </Card>
 
       <Card>
         <h2 className="text-lg font-semibold">What these numbers are based on</h2>

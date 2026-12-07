@@ -1,4 +1,4 @@
-import { Activity, House, ReceiptText, Telescope, TrendingUp, Upload, UserRound, Wallet } from "lucide-react";
+import { Activity, House, MessageCircleQuestion, ReceiptText, Telescope, TrendingUp, Upload, UserRound, Wallet } from "lucide-react";
 import type { ReactNode } from "react";
 import { NavLink } from "react-router";
 import { useAuth } from "../lib/useAuth";
@@ -40,6 +40,7 @@ export function Layout({ children }: { children: ReactNode }) {
           {NAV.map((n) => (
             <RailLink key={n.to} {...n} />
           ))}
+          <RailLink to="/ask" label="Ask" icon={MessageCircleQuestion} />
         </nav>
         <div className="mt-auto flex flex-col gap-1 border-t border-line pt-4">
           <RailLink to="/upload" label="Add statements" icon={Upload} />
@@ -52,6 +53,15 @@ export function Layout({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-line bg-page/95 px-4 py-2.5 backdrop-blur lg:hidden">
           <Brand />
           <div className="flex items-center gap-1">
+            <NavLink
+              to="/ask"
+              className={({ isActive }) =>
+                `inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 font-semibold ${isActive ? "bg-brand-soft text-brand-ink" : "hover:bg-brand-soft"}`
+              }
+            >
+              <MessageCircleQuestion aria-hidden size={18} />
+              Ask
+            </NavLink>
             <NavLink to="/upload" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-brand px-3 font-semibold text-on-brand">
               <Upload aria-hidden size={18} />
               <span>Add</span>

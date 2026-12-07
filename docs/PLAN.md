@@ -95,13 +95,16 @@ Every chart answers a stated question and carries a plain-English explanation an
 - Rules learned from the user, stored per user in the database, replacing the git-ignored
   local_rules.json: offered after a correction, applied to past and future imports, deletable, audited.
 
-## Phase 6: Conversational analyst
+## Phase 6: Conversational analyst (done, see ANALYST.md)
 
-Claude API on the server only. Claude gets tools (for example `get_monthly_summary`,
-`compare_periods`, `find_transactions`, `run_what_if`, `get_forecast`) that call the analytics service
-for the signed-in user only. Responses are structured (text, metrics, chart specs, tables, transaction
-references) so the frontend can render them. A separate memory service stores sessions, messages,
-confirmed goals and past findings. No raw statements, account numbers or full histories are sent to Claude.
+- The **Ask** screen: questions in plain words, answered by Claude through 12 read-only tools that reuse
+  the dashboard's analytics and models, for the signed-in user only.
+- People's names never reach Claude (aliases such as "Person 1"); raw descriptions and account numbers
+  are never sent.
+- Every rand amount in an answer is checked against the tool results; anything else is flagged.
+- Conversations are stored (migration `004`), listed, deletable, exported and deleted with your data.
+- Daily token budget and hourly question limit per person.
+- Later: goals remembered across conversations, charts inside answers, streaming.
 
 ## Phase 7: Production
 

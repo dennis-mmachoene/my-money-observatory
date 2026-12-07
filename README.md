@@ -5,7 +5,7 @@ analytics, machine learning insights and plain-English explanations of how your 
 
 > Educational and analytical tool only. Not financial, investment, tax or planning advice.
 
-**Status:** Phases 1 to 5 (statement import, analytics, machine learning, security, the web app) are complete. See [docs/PLAN.md](docs/PLAN.md).
+**Status:** Phases 1 to 6 (statement import, analytics, machine learning, security, the web app, the analyst) are complete. See [docs/PLAN.md](docs/PLAN.md).
 
 ## What works today
 
@@ -25,6 +25,9 @@ analytics, machine learning insights and plain-English explanations of how your 
   at any time.
 
 - A mobile-first web app: every chart answers a question in plain words and can be read as a table.
+- Ask about your money in plain words. Claude answers from your own data through read-only tools, never
+  sees people's names, and every rand amount in an answer is checked. Optional: needs an Anthropic API
+  key (see [docs/ANALYST.md](docs/ANALYST.md)).
 
 ## Run it locally
 
@@ -38,6 +41,7 @@ python -m venv .venv
 source .venv/Scripts/activate        # Windows Git Bash; PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
 cp .env.example .env                  # then put your Supabase connection string in it
+                                      # (and, for the Ask screen, your Anthropic API key)
 
 python -m scripts.migrate             # create the tables in Supabase (once, and after updates)
 uvicorn app.main:app --reload         # the API, on http://127.0.0.1:8000
@@ -69,5 +73,6 @@ Tests: `pytest` runs everything that needs no database. Database tests need a th
 - [How the analytics work](docs/ANALYTICS.md)
 - [How the machine learning works](docs/ML.md)
 - [The web app](docs/FRONTEND.md)
+- [The analyst (Ask screen)](docs/ANALYST.md)
 - [Security and privacy](docs/SECURITY.md)
 - [Supabase setup](docs/DATABASE.md)
