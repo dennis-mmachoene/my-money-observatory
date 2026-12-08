@@ -59,13 +59,19 @@ def test_every_defined_tool_has_a_handler():
         ("financial_health", {}),
         ("habits", {}),
         ("category_trend", {"category": "takeaways", "months": 6}),
+        ("briefing", {}),
+        ("biggest_payments", {"period": "2025-12"}),
+        ("biggest_payments", {"direction": "in", "limit": 3}),
+        ("weekday_pattern", {}),
+        ("balances", {"months": 3}),
+        ("list_goals", {}),
     ],
 )
 def test_tools_run_and_never_leak_names(ctx, name, args):
     text, is_error = run_tool(ctx, name, args)
     assert not is_error, text
     data = json.loads(text)
-    assert "basis" in data
+    assert "basis" in data or "payments" in data
     for person in PEOPLE:
         assert person.lower() not in text.lower()
     assert "Immediate Payment" not in text  # raw descriptions are never sent
@@ -119,3 +125,58 @@ def test_verify_figures():
     assert verify_figures("You spent R1 234.56 and R1234.56 and R500.", known) == []
     assert verify_figures("About R1 235 a month.", known) == []  # whole-rand rounding of a known figure
     assert verify_figures("Maybe R9 999.00 or R1 240.", known) == ["R9 999.00", "R1 240"]
+
+
+def test_biggest_payments_and_balance(ctx):
+    data = json.loads(run_tool(ctx, "biggest_payments", {"period": "2025-12", "limit": 1})[0])
+    assert data["payments"][0] == {
+        "date": "2025-12-20",
+        "payee": "Hi-Fi Corp",
+        "amount": "R15 000.00",
+        "category": data["payments"][0]["category"],
+    }
+    bal = json.loads(run_tool(ctx, "balances", {})[0])["accounts"][0]
+    assert bal["balance"].startswith("R") and bal["as_of"] == "2025-12-26"
+
+
+def test_end_of_day_balance_follows_the_chain_not_the_row_order():
+    import pandas as pd
+
+    from app.ai.tools import _last_balance
+
+    # Three payments on one day, listed out of order. The day ends at R700.
+    day = pd.DataFrame(
+        {"amount_cents": [-10000, -20000, 50000], "balance_cents": [70000, 80000, 100000], "transaction_at": [None] * 3}
+    )
+    assert _last_balance(day) == 70000
+
+
+def test_goals_are_saved_once_and_capped():
+    c = _ctx()
+    assert json.loads(run_tool(c, "remember_goal", {"goal": "Save R2 000 a month"})[0])["saved"] is True
+    assert json.loads(run_tool(c, "remember_goal", {"goal": "save r2 000 a month"})[0])["saved"] is False
+    assert c.new_goals == ["Save R2 000 a month"]
+    text, is_error = run_tool(c, "remember_goal", {"goal": "hi"})
+    assert is_error
+    c.goals = [f"goal {i}" for i in range(20)]
+    text, is_error = run_tool(c, "remember_goal", {"goal": "One goal too many"})
+    assert is_error and "already 20" in text
+
+
+def test_goals_naming_people_are_kept_with_real_names():
+    c = _ctx()
+    run_tool(c, "remember_goal", {"goal": "Send Person 1 R500 every month"})
+    assert c.new_goals == ["Send Zandi Mokoena R500 every month"]
+    listed, _ = run_tool(c, "list_goals", {})
+    assert "zandi" not in listed.lower() and "Person 1" in listed  # Claude still only sees the alias
+
+
+def test_charts_are_computed_by_the_app_and_limited():
+    c = _ctx()
+    assert not run_tool(c, "add_chart", {"source": "spending_by_category", "period": "2025-03"})[1]
+    assert not run_tool(c, "add_chart", {"source": "balance", "months": 6})[1]
+    assert run_tool(c, "add_chart", {"source": "income_vs_spending"})[1]  # a third is refused
+    bar, line = c.charts
+    assert bar["kind"] == "bar" and bar["x"][0] == "Groceries" and bar["series"][0]["values"][0] == 300000
+    assert line["kind"] == "line" and len(line["x"]) == 6
+    assert run_tool(_ctx(), "add_chart", {"source": "category_trend"})[1]  # needs a category

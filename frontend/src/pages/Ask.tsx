@@ -2,13 +2,23 @@
  * Ask about your money in plain words. Claude answers from your own data through read-only tools,
  * never sees people's names, and every rand amount in an answer is checked against what the tools found.
  */
-import { AlertTriangle, CheckCircle2, ChevronDown, MessageSquarePlus, SendHorizontal, Trash2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, CheckCircle2, ChevronDown, Flag, Loader2, MessageSquarePlus, SendHorizontal, Trash2 } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
+import { AnswerChart } from "../charts/AnswerChart";
 import { Button, Card, Disclaimer, ErrorNote, Loading, PageHeader, Query } from "../components/ui";
+import { ApiError, get, streamPost } from "../lib/api";
 import { dateTimeLabel } from "../lib/dates";
-import { useAnalystStatus, useAsk, useConversation, useConversations, useDeleteConversation } from "../lib/queries";
-import type { AnalystMessage, AnalystStatus } from "../lib/types";
+import {
+  useAnalystStatus,
+  useConversation,
+  useConversations,
+  useDeleteConversation,
+  useDeleteGoal,
+  useGoals,
+} from "../lib/queries";
+import type { AnalystMessage, AnalystStatus, AskResult, ConversationDetail } from "../lib/types";
 
 const MAX_LENGTH = 1000;
 
@@ -32,6 +42,13 @@ const TOOL_NAMES: Record<string, string> = {
   financial_health: "financial health",
   habits: "habits",
   category_trend: "category trend",
+  briefing: "what is new",
+  biggest_payments: "biggest payments",
+  weekday_pattern: "days of the week",
+  balances: "balances",
+  remember_goal: "your goals",
+  list_goals: "your goals",
+  add_chart: "a chart",
 };
 
 export default function Ask() {
@@ -62,33 +79,69 @@ function SwitchedOff() {
   );
 }
 
+interface Live {
+  question: string;
+  text: string;
+  status: string | null;
+}
+
 function Analyst({ status }: { status: AnalystStatus }) {
   const [params, setParams] = useSearchParams();
   const conversationId = params.get("c");
   const conversation = useConversation(conversationId);
-  const ask = useAsk();
-  const [pending, setPending] = useState<string | null>(null);
+  const client = useQueryClient();
+  const [live, setLive] = useState<Live | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const busy = live !== null;
 
   const open = (id: string | null) => {
-    ask.reset();
+    setError(null);
     setParams(id ? { c: id } : {}, { replace: true });
   };
 
-  const send = (question: string) => {
-    setPending(question);
-    ask.mutate(
-      { question, conversation_id: conversationId },
-      {
-        onSuccess: (result) => {
-          if (result.conversation_id !== conversationId) setParams({ c: result.conversation_id }, { replace: true });
-        },
-        onSettled: () => setPending(null),
-      },
-    );
+  const send = async (question: string) => {
+    setError(null);
+    setLive({ question, text: "", status: null });
+    try {
+      let result: AskResult | null = null;
+      await streamPost("/analyst/ask/stream", { question, conversation_id: conversationId ?? undefined }, (event, data) => {
+        const d = data as { text?: string; detail?: string };
+        if (event === "text") setLive((l) => l && { ...l, text: l.text + (d.text ?? ""), status: null });
+        else if (event === "status") setLive((l) => l && { ...l, text: "", status: d.text ?? null }); // earlier text was a preamble
+        else if (event === "done") result = data as AskResult;
+        else if (event === "error") throw new ApiError(0, d.detail ?? "Something went wrong. Try again.");
+      });
+      const done = result as AskResult | null;
+      if (done) {
+        const id = done.conversation_id;
+        await client.fetchQuery({
+          queryKey: ["conversation", id],
+          queryFn: () => get<ConversationDetail>(`/analyst/conversations/${encodeURIComponent(id)}`),
+          staleTime: 0,
+        });
+        void Promise.all(["conversations", "analyst-status", "goals"].map((k) => client.invalidateQueries({ queryKey: [k] })));
+        if (id !== conversationId) setParams({ c: id }, { replace: true });
+      }
+    } catch (e) {
+      setError(e);
+    } finally {
+      setLive(null);
+    }
   };
 
+  // A question handed over from search (/ask?q=...) is asked straight away, once.
+  const handed = useRef(false);
+  useEffect(() => {
+    const q = params.get("q");
+    if (!q || handed.current) return;
+    handed.current = true;
+    setParams({}, { replace: true });
+    void send(q.slice(0, MAX_LENGTH));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const messages = conversationId ? (conversation.data?.messages ?? []) : [];
-  const empty = !conversationId && !pending;
+  const empty = !conversationId && !live;
 
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_16rem]">
@@ -96,22 +149,26 @@ function Analyst({ status }: { status: AnalystStatus }) {
         {conversationId && conversation.isLoading && <Loading label="Opening the conversation" />}
         {conversationId && conversation.error && <ErrorNote error={conversation.error} onRetry={() => conversation.refetch()} />}
 
-        {empty && <Suggestions onPick={send} disabled={ask.isPending} />}
+        {empty && <Suggestions onPick={send} disabled={busy} />}
 
         <ol aria-label="Conversation" className="space-y-4">
           {messages.map((m) => (
             <li key={m.id}>{m.role === "user" ? <Question text={m.text} /> : <Answer m={m} />}</li>
           ))}
-          {pending && (
-            <li>
-              <Question text={pending} />
-            </li>
+          {live && (
+            <>
+              <li>
+                <Question text={live.question} />
+              </li>
+              <li>
+                <LiveAnswer live={live} />
+              </li>
+            </>
           )}
         </ol>
-        {ask.isPending && <Loading label="Looking at your data" />}
-        {ask.error && <ErrorNote error={ask.error} />}
+        {Boolean(error) && <ErrorNote error={error} />}
 
-        <Composer onSend={send} disabled={ask.isPending} />
+        <Composer onSend={send} disabled={busy} />
         {status.daily_allowance_used_pct >= 50 && (
           <p className="text-sm text-muted">You have used {status.daily_allowance_used_pct}% of today's question allowance.</p>
         )}
@@ -119,6 +176,24 @@ function Analyst({ status }: { status: AnalystStatus }) {
       </div>
       <History current={conversationId} onOpen={open} />
     </div>
+  );
+}
+
+function LiveAnswer({ live }: { live: Live }) {
+  return (
+    <Card>
+      <h2 className="sr-only">Answer, still being written</h2>
+      {live.text ? (
+        <div className="max-w-prose space-y-3">
+          <RichText text={live.text} />
+        </div>
+      ) : (
+        <p role="status" className="flex items-center gap-2 text-muted">
+          <Loader2 aria-hidden size={18} className="animate-spin motion-reduce:animate-none" />
+          {live.status ?? "Looking at your data"}
+        </p>
+      )}
+    </Card>
   );
 }
 
@@ -159,6 +234,18 @@ function Answer({ m }: { m: AnalystMessage }) {
       <div className="max-w-prose space-y-3">
         <RichText text={m.text} />
       </div>
+      {m.charts.map((c, i) => (
+        <AnswerChart key={i} chart={c} />
+      ))}
+      {m.goals_saved.length > 0 && (
+        <p className="mt-4 flex gap-2 rounded-xl bg-brand-soft p-3 text-sm text-brand-ink">
+          <Flag aria-hidden className="mt-0.5 shrink-0" size={18} />
+          <span>
+            Saved as {m.goals_saved.length === 1 ? "a goal" : "goals"}: {m.goals_saved.join("; ")}. You can delete{" "}
+            {m.goals_saved.length === 1 ? "it" : "them"} under Your goals.
+          </span>
+        </p>
+      )}
       <div className="mt-4 space-y-2 border-t border-line pt-3 text-sm">
         {m.unchecked.length > 0 ? (
           <p className="flex gap-2 rounded-xl bg-watch-soft p-3 text-watch">
@@ -293,6 +380,7 @@ function History({ current, onOpen }: { current: string | null; onOpen: (id: str
           <HistoryList current={current} onOpen={onOpen} list={list} remove={remove} />
         </div>
       </details>
+      <Goals />
     </aside>
   );
 }
@@ -350,5 +438,38 @@ function HistoryList({
       </Query>
       {remove.error && <ErrorNote error={remove.error} />}
     </>
+  );
+}
+
+/** Goals the analyst remembers between conversations. Only saved when you state or agree to one. */
+function Goals() {
+  const goals = useGoals();
+  const remove = useDeleteGoal();
+  const list = goals.data?.goals ?? [];
+  if (!list.length) return null;
+  return (
+    <section aria-labelledby="goals-h" className="rounded-2xl border border-line bg-card p-3">
+      <h2 id="goals-h" className="flex items-center gap-2 px-1 font-semibold">
+        <Flag aria-hidden size={16} /> Your goals
+      </h2>
+      <p className="px-1 text-sm text-muted">The analyst keeps these in mind in every conversation.</p>
+      <ul className="mt-2 space-y-1">
+        {list.map((g) => (
+          <li key={g.id} className="flex items-start gap-1">
+            <span className="flex-1 px-1 py-2.5 text-sm">{g.text}</span>
+            <button
+              type="button"
+              aria-label={`Delete goal: ${g.text}`}
+              disabled={remove.isPending}
+              onClick={() => remove.mutate(g.id)}
+              className="grid size-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-concern-soft hover:text-concern"
+            >
+              <Trash2 aria-hidden size={18} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {remove.error && <ErrorNote error={remove.error} />}
+    </section>
   );
 }

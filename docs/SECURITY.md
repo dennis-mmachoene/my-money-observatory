@@ -157,3 +157,7 @@ Full detail in [ANALYST.md](ANALYST.md).
 - If the Anthropic API fails, the person sees a plain message; the error class goes to the log, never
   the response. Nothing from a failed question is saved.
 - Answers are labelled as educational analysis, not financial advice.
+- Goals are saved only when the person states or agrees to one, are listed with a delete button, and are
+  included in export and "delete everything". Charts in answers are computed by the app, not by Claude.
+- Search and the What's new briefing run on the person's data inside the app; nothing from them is sent
+  to Claude.

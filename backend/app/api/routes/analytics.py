@@ -6,14 +6,16 @@ import re
 
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.analytics import behaviour, metrics, timeline
+from app.analytics import behaviour, briefing, metrics, timeline
 from app.analytics.categories import CATEGORIES, GROUPS
 from app.analytics.frame import load_frame
 from app.analytics.recategorise import recategorise
 from app.api.auth import CurrentUser, get_current_user
 from app.db import get_session
+from app.models import AnomalyFeedback
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 DISCLAIMER = "Educational analysis only. Not financial, investment or tax advice. Estimates are labelled as such."
@@ -157,3 +159,17 @@ def trends(
 def recategorise_route(user: CurrentUser = Depends(get_current_user), session: Session = Depends(get_session)) -> dict:
     changed = recategorise(session, user.id)
     return {"changed": changed, "explanation": "Category rules were re-applied. Your own corrections were kept."}
+
+
+@router.get("/briefing")
+def briefing_view(user: CurrentUser = Depends(get_current_user), session: Session = Depends(get_session)) -> dict:
+    """What's new: a few plain findings about right now (see app/analytics/briefing.py)."""
+    df = _frame(user, session)
+    dismissed = set(
+        session.scalars(
+            select(AnomalyFeedback.anomaly_key).where(
+                AnomalyFeedback.user_id == user.id, AnomalyFeedback.status == "dismissed"
+            )
+        )
+    )
+    return _wrap(briefing.briefing(df, metrics.monthly_summary(df), dismissed))

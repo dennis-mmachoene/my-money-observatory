@@ -441,7 +441,49 @@ export interface AnalystMessage {
   /** Rand amounts in the answer that no tool produced. Shown as a warning. */
   unchecked: string[];
   tools_used: string[];
+  /** Charts drawn under the answer. Values are in cents and computed by the app, not by Claude. */
+  charts: AnswerChart[];
+  /** Goals this answer saved. */
+  goals_saved: string[];
   created_at: string;
+}
+
+export interface AnswerChart {
+  kind: "bar" | "line";
+  title: string;
+  x: string[];
+  series: { name: string; values: (number | null)[] }[];
+}
+
+export interface Goal {
+  id: string;
+  text: string;
+  created_at: string;
+}
+
+export interface BriefingItem {
+  kind: "stale" | "month" | "upcoming" | "change" | "unusual";
+  title: string;
+  text: string;
+  link: string | null;
+}
+
+export interface Briefing extends Disclaimed {
+  as_of: string | null;
+  items: BriefingItem[];
+}
+
+export interface SearchResult {
+  query: string;
+  looks_like_question: boolean;
+  matches: number;
+  total_out: number;
+  total_in: number;
+  first_date: string | null;
+  last_date: string | null;
+  categories: { key: string; label: string }[];
+  payees: { name: string; transactions: number; total_out: number; total_in: number; last_date: string | null }[];
+  recent: { id: string; date: string; merchant: string; amount_cents: number; category: string; label: string }[];
 }
 
 export interface ConversationDetail {

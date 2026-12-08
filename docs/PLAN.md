@@ -104,7 +104,11 @@ Every chart answers a stated question and carries a plain-English explanation an
 - Every rand amount in an answer is checked against the tool results; anything else is flagged.
 - Conversations are stored (migration `004`), listed, deletable, exported and deleted with your data.
 - Daily token budget and hourly question limit per person.
-- Later: goals remembered across conversations, charts inside answers, streaming.
+- Then: answers stream word by word, goals are remembered between conversations, charts drawn from the
+  data appear in answers, and new tools cover the briefing, biggest payments, days of the week and
+  balances (migration `005`).
+- Search across your money, and a "What's new" briefing on Home. Neither uses Claude.
+- The category model learns by itself after uploads, corrections and deleted rules (see ML.md).
 
 ## Phase 7: Production
 

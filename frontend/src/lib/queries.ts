@@ -4,6 +4,9 @@ import { del, get, patch, post, qs } from "./api";
 import type {
   AccountSummary,
   AnalystStatus,
+  Briefing,
+  Goal,
+  SearchResult,
   AskResult,
   Anomalies,
   AuditPage,
@@ -89,7 +92,7 @@ export const useAudit = (offset = 0) =>
   useQuery({ queryKey: ["audit", offset], queryFn: () => get<AuditPage>(`/account/audit${qs({ limit: 50, offset })}`) });
 
 /** Everything computed from transactions: refetch after data changes. */
-const DERIVED = ["rules", "overview", "monthly", "behaviour", "category-trends", "compare", "anomalies", "recurring", "forecast", "clusters", "trends", "ml-status", "transactions", "account", "audit"];
+const DERIVED = ["rules", "overview", "monthly", "behaviour", "category-trends", "compare", "anomalies", "recurring", "forecast", "clusters", "trends", "ml-status", "transactions", "account", "audit", "briefing", "search"];
 
 function useInvalidateAll() {
   const client = useQueryClient();
@@ -232,3 +235,22 @@ export function useDeleteConversation() {
     onSuccess: () => Promise.all(["conversations", "audit", "account"].map((k) => client.invalidateQueries({ queryKey: [k] }))),
   });
 }
+
+export const useGoals = () => useQuery({ queryKey: ["goals"], queryFn: () => get<{ goals: Goal[] }>("/analyst/goals") });
+
+export function useDeleteGoal() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => del<{ deleted: string }>(`/analyst/goals/${encodeURIComponent(id)}`),
+    onSuccess: () => Promise.all(["goals", "audit", "account"].map((k) => client.invalidateQueries({ queryKey: [k] }))),
+  });
+}
+
+export const useBriefing = () => useQuery({ queryKey: ["briefing"], queryFn: () => get<Briefing>("/analytics/briefing") });
+
+export const useSearch = (q: string) =>
+  useQuery({
+    queryKey: ["search", q],
+    queryFn: () => get<SearchResult>(`/search${qs({ q })}`),
+    enabled: q.length >= 2,
+  });

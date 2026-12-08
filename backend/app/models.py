@@ -254,6 +254,20 @@ class ConversationMessage(Base):
     figures: Mapped[list] = mapped_column(JSON, default=list)  # rand amounts the tools produced for this answer
     unchecked: Mapped[list] = mapped_column(JSON, default=list)  # amounts in the answer that no tool produced
     tools_used: Mapped[list] = mapped_column(JSON, default=list)
+    charts: Mapped[list] = mapped_column(JSON, default=list)  # drawn from figures the app computed
+    goals_saved: Mapped[list] = mapped_column(JSON, default=list)  # goals this answer saved
     model: Mapped[str | None] = mapped_column(String(60))
     tokens: Mapped[int] = mapped_column(Integer, default=0)  # counts towards the daily allowance
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Goal(Base):
+    """A money goal the person stated to the analyst. Kept between conversations; deletable."""
+
+    __tablename__ = "goals"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(36), index=True)
+    text: Mapped[str] = mapped_column(String(200))
+    conversation_id: Mapped[str | None] = mapped_column(ForeignKey("conversations.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
