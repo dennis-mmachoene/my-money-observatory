@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -11,6 +11,7 @@ from app.analytics import rules as R
 from app.analytics.categories import CATEGORIES
 from app.api.auth import CurrentUser, get_current_user
 from app.db import get_session
+from app.ml import autolearn
 from app.models import AuditLog, Transaction, UserRule
 
 router = APIRouter(prefix="/rules", tags=["rules"])
@@ -143,7 +144,10 @@ def preview_rule(
 
 @router.post("", status_code=201)
 def create_rule(
-    body: RuleIn, user: CurrentUser = Depends(get_current_user), session: Session = Depends(get_session)
+    body: RuleIn,
+    background: BackgroundTasks,
+    user: CurrentUser = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ) -> dict:
     """Save a rule (or update the one for the same pattern) and apply it now."""
     new = _build(body, user, session)
@@ -176,12 +180,17 @@ def create_rule(
         )
     )
     used = session.scalar(select(func.count()).where(Transaction.rule_id == rule.id)) or 0
+    if changed:
+        autolearn.schedule(background, user.id, "correction", session)
     return {"rule": _out(rule, used), "changed": changed}
 
 
 @router.delete("/{rule_id}")
 def delete_rule(
-    rule_id: str, user: CurrentUser = Depends(get_current_user), session: Session = Depends(get_session)
+    rule_id: str,
+    background: BackgroundTasks,
+    user: CurrentUser = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ) -> dict:
     """Delete a rule. Transactions it set go back to the built-in rules (or another rule that matches)."""
     rule = session.scalar(select(UserRule).where(UserRule.id == rule_id, UserRule.user_id == user.id))
@@ -205,4 +214,6 @@ def delete_rule(
             after={"changed_transactions": changed},
         )
     )
+    if changed:
+        autolearn.schedule(background, user.id, "rule_removed", session)
     return {"deleted": rule_id, "changed": changed}

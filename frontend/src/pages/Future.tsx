@@ -3,10 +3,10 @@ import { ChartCard } from "../charts/ChartCard";
 import { ForecastChart, MiniLine } from "../charts/charts";
 import { useChartColors } from "../charts/theme";
 import { Button, Card, Disclaimer, ErrorNote, NotYet, PageHeader, Query, QuestionCard } from "../components/ui";
-import { monthLabel } from "../lib/dates";
+import { dateTimeLabel, monthLabel } from "../lib/dates";
 import { wholeRands } from "../lib/money";
 import { useCategorise, useClusters, useForecast, useModelStatus, useMonthly, useTrends } from "../lib/queries";
-import type { ForecastData, ForecastSeries, MonthSummary, TrendItem } from "../lib/types";
+import type { ForecastData, ForecastSeries, ModelStatus, MonthSummary, TrendItem } from "../lib/types";
 
 export default function Future() {
   return (
@@ -227,14 +227,20 @@ function Models() {
               ))}
             </ul>
             <div className="mt-4 rounded-xl border border-line p-4">
-              <h3 className="font-sans text-base font-semibold">Teach the category model</h3>
+              <h3 className="font-sans text-base font-semibold">
+                {s.learns_automatically ? "The category model learns by itself" : "Teach the category model"}
+              </h3>
               <p className="mt-1 text-sm text-muted">
+                {s.learns_automatically
+                  ? "It learns again after each upload, after you correct a few categories, and after you delete a rule. "
+                  : ""}
                 It learns from the categories you correct ({s.user_corrections} so far). It only changes transactions the rules were unsure
                 about, marks each one for your review, and never changes a category you set.
               </p>
-              <Button className="mt-3" onClick={() => categorise.mutate()} disabled={categorise.isPending}>
+              {s.classifier_last_run && <p className="mt-2 text-sm">{lastRun(s.classifier_last_run)}</p>}
+              <Button className="mt-3" variant={s.learns_automatically ? "quiet" : "primary"} onClick={() => categorise.mutate()} disabled={categorise.isPending}>
                 <Sparkles aria-hidden size={18} />
-                {categorise.isPending ? "Learning…" : "Learn from my corrections"}
+                {categorise.isPending ? "Learning…" : s.learns_automatically ? "Learn now" : "Learn from my corrections"}
               </Button>
               {categorise.error && <div className="mt-3"><ErrorNote error={categorise.error} /></div>}
               {categorise.data && <p className="mt-3 max-w-prose" role="status">{categorise.data.explanation}</p>}
@@ -244,4 +250,24 @@ function Models() {
       </Query>
     </QuestionCard>
   );
+}
+
+const TRIGGER_TEXT: Record<string, string> = {
+  manual: "when you asked it to",
+  upload: "automatically, after an upload",
+  correction: "automatically, after your corrections",
+  rule_removed: "automatically, after you deleted a rule",
+};
+
+const RESULT_TEXT: Record<string, string> = {
+  accepted: "It passed its test and is in use",
+  rejected: "It did not beat the built-in rules, so it was not used",
+  insufficient_data: "There was not enough data yet",
+};
+
+function lastRun(run: NonNullable<ModelStatus["classifier_last_run"]>): string {
+  const how = TRIGGER_TEXT[run.trigger] ?? "";
+  const result = RESULT_TEXT[run.status] ?? run.status;
+  const changed = run.status === "accepted" ? ` and changed ${run.applied.toLocaleString("en-ZA")} transaction(s)` : "";
+  return `Last learned ${dateTimeLabel(run.at)}, ${how}. ${result}${changed}.`;
 }

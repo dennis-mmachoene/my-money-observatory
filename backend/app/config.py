@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173"]
     dev_user_id: str = "00000000-0000-0000-0000-000000000001"
 
+    # Retrain the category model by itself after uploads and corrections (see app/ml/autolearn.py).
+    auto_learn: bool = True
+
     # The analyst (Phase 6). Off until an Anthropic API key is set. The key stays on the server.
     anthropic_api_key: SecretStr | None = None
     anthropic_model: str = "claude-sonnet-5-5"

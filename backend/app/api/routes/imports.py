@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
 from pydantic import BaseModel
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
@@ -14,6 +14,7 @@ from app.api.security import rate_limit
 from app.config import Settings, get_settings
 from app.db import get_session
 from app.etl.service import ALLOWED_EXTENSIONS, StatementImportError, import_statement
+from app.ml import autolearn
 from app.models import ImportRecord
 
 log = logging.getLogger(__name__)
@@ -62,6 +63,7 @@ class ImportOut(BaseModel):
 
 @router.post("", status_code=status.HTTP_201_CREATED, dependencies=[Depends(rate_limit("uploads"))])
 async def upload_statement(
+    background: BackgroundTasks,
     file: UploadFile = File(...),
     user: CurrentUser = Depends(get_current_user),
     settings: Settings = Depends(get_settings),
@@ -83,6 +85,8 @@ async def upload_statement(
         raise HTTPException(422, str(exc)) from exc
     finally:
         del data
+    if summary.rows_inserted:
+        autolearn.schedule(background, user.id, "upload")  # the import has already been saved
     return summary.to_dict()
 
 

@@ -18,6 +18,7 @@ from app.analytics import metrics
 from app.analytics.frame import load_frame
 from app.api.auth import CurrentUser, get_current_user
 from app.api.security import rate_limit
+from app.config import get_settings
 from app.db import get_session
 from app.ml import anomalies, classifier, clusters, forecast, recurring, trends
 from app.ml.common import MIN, rands
@@ -71,8 +72,10 @@ def status(user: CurrentUser = Depends(get_current_user), session: Session = Dep
                 "samples": run.samples,
                 "applied": run.applied,
                 "metrics": run.metrics,
+                "trigger": (run.metrics or {}).get("trigger", "manual"),
             },
             "user_corrections": sum(ts.from_user),
+            "learns_automatically": get_settings().auto_learn,
         }
     )
 
