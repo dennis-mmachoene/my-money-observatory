@@ -57,6 +57,29 @@ def test_rejects_oversize(client, monkeypatch):
     assert r.status_code == 413
 
 
+def test_without_sign_in_settings_local_mode_must_be_switched_on(client, monkeypatch):
+    """Audit F2: a missing or misspelt setting must lock the API, not open it."""
+    monkeypatch.setenv("MMO_ENVIRONMENT", "staging")
+    monkeypatch.setenv("MMO_LOCAL_MODE", "false")
+    get_settings.cache_clear()
+    assert client.get("/api/v1/imports").status_code == 503
+
+
+def test_local_mode_only_answers_this_computer(client, monkeypatch):
+    monkeypatch.setenv("MMO_LOCAL_MODE", "true")
+    get_settings.cache_clear()
+    assert client.get("/api/v1/imports").status_code == 200
+    # The same request arriving through a public address (for example a proxy on this machine).
+    assert client.get("/api/v1/imports", headers={"host": "money.example.com"}).status_code == 503
+
+
+def test_local_mode_is_refused_in_production(monkeypatch):
+    monkeypatch.setenv("MMO_ENVIRONMENT", "production")
+    monkeypatch.setenv("MMO_LOCAL_MODE", "true")
+    get_settings.cache_clear()
+    assert any("MMO_LOCAL_MODE" in p for p in get_settings().production_problems())
+
+
 def test_production_without_secret_refuses(client, monkeypatch):
     monkeypatch.setenv("MMO_ENVIRONMENT", "production")
     get_settings.cache_clear()
@@ -88,3 +111,12 @@ def test_users_cannot_see_each_other(client, monkeypatch):
     assert client.get("/api/v1/transactions", headers=b).json()["total"] == 0
     assert client.get("/api/v1/imports", headers=b).json() == []
     assert client.get("/api/v1/transactions", headers=a).json()["total"] == 5
+
+
+def test_upload_runs_in_a_worker_thread():
+    """Audit F3: an async upload route would read PDFs on the event loop and freeze every user."""
+    import inspect
+
+    from app.api.routes.imports import upload_statement
+
+    assert not inspect.iscoroutinefunction(upload_statement)

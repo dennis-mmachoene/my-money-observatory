@@ -12,7 +12,8 @@ from __future__ import annotations
 
 import re
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
 from sqlalchemy import false, func, or_, select
 from sqlalchemy.orm import Session
 
@@ -34,12 +35,18 @@ def looks_like_question(text: str) -> bool:
     return bool(QUESTION.search(text.strip())) and len(text.split()) >= 3
 
 
-@router.get("")
+class SearchIn(BaseModel):
+    q: str = Field(min_length=2, max_length=100)
+
+
+# POST, not GET: search terms are often people's names, and a URL ends up in host and proxy logs.
+@router.post("")
 def search(
-    q: str = Query(..., min_length=2, max_length=100),
+    body: SearchIn,
     user: CurrentUser = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> dict:
+    q = body.q
     term = " ".join(q.lower().split())
     categories = [k for k, c in CATEGORIES.items() if term in c.label.lower() or term == k]
     match = or_(

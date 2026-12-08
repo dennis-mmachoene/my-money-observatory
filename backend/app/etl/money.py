@@ -8,6 +8,9 @@ from decimal import Decimal, InvalidOperation
 _CLEAN_RE = re.compile(r"[R\s ,]")
 
 
+_PLAIN_RE = re.compile(r"\d+(?:\.\d+)?|\.\d+")
+
+
 class MoneyParseError(ValueError):
     pass
 
@@ -33,9 +36,12 @@ def to_cents(value: str | float | int | None) -> int | None:
     text = _CLEAN_RE.sub("", text)
     if not text:
         return None
+    # Plain digits with an optional decimal part only: no "NaN", "Infinity" or "1e5".
+    if not _PLAIN_RE.fullmatch(text):
+        raise MoneyParseError(f"Not a money value: {value!r}")
     try:
         amount = Decimal(text)
-    except InvalidOperation as exc:
+    except (InvalidOperation, ArithmeticError) as exc:
         raise MoneyParseError(f"Not a money value: {value!r}") from exc
     cents = int((amount * 100).quantize(Decimal("1")))
     return -cents if negative else cents

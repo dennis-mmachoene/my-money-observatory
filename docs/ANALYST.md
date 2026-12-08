@@ -105,20 +105,27 @@ small lists of matching transactions.
 - people's names. Anyone you pay or who pays you appears as "Person 1", "Person 2" and so on, numbered
   by how much money moved (largest first). Whoever pays your salary appears as "Your employer". Your own
   other accounts appear as "Your own account".
-- raw statement descriptions, account numbers or reference numbers (long digit runs become `#`)
+- raw statement descriptions, account numbers (even the last four digits) or reference numbers (long
+  digit runs become `#`). A payment with no payee name is sent as "A card payment", "A bank fee" and
+  so on.
 - your statement files or the full transaction table.
 
 Names are swapped in your questions, in earlier messages of the conversation, and in every tool result,
 as a safety net over the whole text. You read the real names in the answer; Claude only ever had aliases.
 
 **Limits of the name swap.** It knows the names that appear in your statements, and also catches one
-word of a name on its own ("Zandi" for "Zandi Mokoena") when only one person has that word. A name you
+word of a name on its own ("Zandi" for "Zandi Mokoena", or a three-letter name like "Ann") when only
+one person has that word. A name you
 type that is not in your statements (for example someone you have never paid) is sent as you typed it.
 A business that shares a word with a person's name may show that word as the alias; the swap leans
 towards hiding too much rather than too little. Businesses
-keep their names on purpose, because "Pick n Pay" is not personal data and the analysis needs it. A
-payment to a person that one of your rules put in a business category (for example "Zandi Spaza:
-Groceries") is treated as a business.
+keep their names on purpose, because "Pick n Pay" is not personal data and the analysis needs it.
+
+**Who counts as a person** is decided by how the money moved, not by its category. Anyone paid or
+paying by instant payment, PayShap, EFT or cash send is hidden, even after you file the payment under
+Education, Rent or Groceries (a tutor, a landlord, a spaza owner). Card payments and debit orders keep
+their business names. Salaries and institutional payments (grants, interest, refunds) are not people.
+The cost: a business you pay by EFT is also shown to Claude as "Person N". You still read its real name.
 
 What you send to Claude is handled under your Anthropic account's terms. See Anthropic's privacy and
 commercial terms for how API data is retained.

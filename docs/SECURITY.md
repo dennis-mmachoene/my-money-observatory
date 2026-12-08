@@ -10,7 +10,7 @@ Bank statements are highly sensitive. These rules apply to every phase.
 | A forged or stolen sign-in token | Signature checked with Supabase's public keys; issuer, audience and expiry required; short-lived tokens |
 | A hostile upload | Size and page caps, file-type checks by content, files processed in memory and never stored, cleaned file names |
 | Abuse or a runaway script | Per-user rate limits on uploads, model training, exports and all requests |
-| Data leaking through errors or logs | No stack traces or submitted values in error replies; logs record method, path, status and user id only |
+| Data leaking through errors or logs | No stack traces or submitted values in error replies; the app's log records method, path, status and user id only; run uvicorn with `--no-access-log`; search terms travel in the request body, not the URL |
 | Leaked secrets or committed statements | Secrets in server environment only; CI secret scanning; CI check that no statement files are committed |
 | Data kept longer than wanted | Full export and full deletion at any time |
 
@@ -31,7 +31,11 @@ Each method accepts only its own algorithms, so a token cannot switch method by 
 user id are refused, as are anonymous-key tokens. If the key list cannot be fetched the API answers
 503, never "let them in". Up to 30 seconds of clock difference is allowed.
 
-Without either setting the API runs as a fixed local dev user. It refuses to start that way in production.
+Without either setting the API refuses every request (503), so a missing or misspelt setting locks
+the app rather than opening it. For development on your own computer, set `MMO_LOCAL_MODE=true`:
+requests then run as a fixed dev user, but only when both the caller and the address used are this
+computer (localhost). A request arriving through a public address, even via a proxy on the same
+machine, is refused. The API refuses to start in production with local mode on.
 
 ## Authorisation
 
@@ -147,13 +151,20 @@ suite on a throwaway Postgres for every Python version (including migrations and
 Full detail in [ANALYST.md](ANALYST.md).
 
 - The Anthropic API key lives on the server only (`MMO_ANTHROPIC_API_KEY`). Without it the analyst is off.
-- Claude never receives statement files, raw descriptions, account numbers, the full transaction table
-  or people's names. People appear as "Person 1", "Person 2"; your employer as "Your employer".
-- Tools are read-only and run for the user in the verified sign-in token, never a user Claude names.
+- Claude never receives statement files, raw descriptions, account numbers (not even the last four
+  digits: accounts are "Your account" or "Account 1"), the full transaction table or people's names.
+  People appear as "Person 1", "Person 2"; your employer as "Your employer".
+- Who counts as a person is decided by how the money moved (instant payment, PayShap, EFT, cash
+  send), not by its category, so a tutor filed under Education stays hidden. Card payments and debit
+  orders keep their business names. A payment with no payee name is sent as "A card payment",
+  "A bank fee" and so on, never as its description.
+- Tools run for the user in the verified sign-in token, never a user Claude names. They only read,
+  except `remember_goal`, which saves a goal the person stated.
 - Every rand amount in an answer is checked against the tool results. Anything else is shown as
   "Not checked" next to the answer.
 - Cost and abuse limits: a daily token budget per person (`MMO_AI_DAILY_TOKEN_BUDGET`) and an hourly
-  question limit (`MMO_RATE_LIMIT_QUESTIONS_PER_HOUR`).
+  question limit (`MMO_RATE_LIMIT_QUESTIONS_PER_HOUR`). Tokens are saved after every call to Claude,
+  in their own transaction, so answers that fail or are abandoned mid-way still count.
 - If the Anthropic API fails, the person sees a plain message; the error class goes to the log, never
   the response. Nothing from a failed question is saved.
 - Answers are labelled as educational analysis, not financial advice.

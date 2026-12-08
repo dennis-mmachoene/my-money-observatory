@@ -44,10 +44,12 @@ python -m venv .venv
 source .venv/Scripts/activate        # Windows Git Bash; PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
 cp .env.example .env                  # then put your Supabase connection string in it
-                                      # (and, for the Ask screen, your Anthropic API key)
+                                      # (and, for the Ask screen, your Anthropic API key).
+                                      # No sign-in set up yet? Set MMO_LOCAL_MODE=true to try it on this computer.
 
 python -m scripts.migrate             # create the tables in Supabase (once, and after updates)
-uvicorn app.main:app --reload         # the API, on http://127.0.0.1:8000
+uvicorn app.main:app --reload --no-access-log   # the API, on http://127.0.0.1:8000
+                                      # (--no-access-log: the app writes its own log without URLs or search terms)
 ```
 
 In a second window, start the web app and open http://localhost:5173 (details in

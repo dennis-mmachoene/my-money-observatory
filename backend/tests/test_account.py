@@ -136,3 +136,22 @@ def test_delete_removes_everything_of_mine_and_nothing_of_bobs(client):
 
 def test_delete_requires_sign_in(client):
     assert client.request("DELETE", "/api/v1/account", json={"confirm": account.DELETE_CONFIRMATION}).status_code == 401
+
+
+def test_export_and_delete_cover_every_table_with_a_user_id():
+    """A new table holding someone's data must never be missed by "download" or "delete everything"."""
+    from app.account import OWNED_TABLES
+    from app.models import Base
+
+    owned = {m.__tablename__ for m in OWNED_TABLES}
+    with_user = {t.name for t in Base.metadata.sorted_tables if "user_id" in t.c}
+    assert with_user == owned
+
+
+def test_csv_export_cannot_run_spreadsheet_formulas():
+    from app.account import _cell
+
+    assert _cell('=HYPERLINK("http://x")') == '\'=HYPERLINK("http://x")'
+    assert _cell("-R100 refund") == "'-R100 refund"
+    assert _cell("Pick n Pay") == "Pick n Pay"
+    assert _cell(-12000) == -12000  # numbers stay numbers

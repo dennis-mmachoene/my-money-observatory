@@ -476,7 +476,7 @@ describe("Search", () => {
   };
 
   it("shows totals, who and where, and the newest matches", async () => {
-    mockApi({ "GET /api/v1/search": () => result });
+    mockApi({ "POST /api/v1/search": () => result });
     renderApp(<Search />, "/search?q=pick%20n%20pay");
     expect(await screen.findByRole("heading", { name: /7 transactions from/ })).toBeInTheDocument();
     expect(screen.getByText("R5 600 went out and R0 came in.")).toBeInTheDocument();
@@ -496,11 +496,11 @@ describe("Search", () => {
     await user.type(screen.getByRole("searchbox", { name: /Search your money/ }), "how much did I spend on fuel?");
     await user.click(screen.getByRole("button", { name: "Search" }));
     expect(await screen.findByText("The analyst")).toBeInTheDocument();
-    expect(calls(api).some((c) => c.startsWith("GET /api/v1/search"))).toBe(false);
+    expect(calls(api).some((c) => c.startsWith("POST /api/v1/search"))).toBe(false);
   });
 
   it("says when nothing matched", async () => {
-    mockApi({ "GET /api/v1/search": () => ({ ...result, matches: 0, payees: [], recent: [], first_date: null, last_date: null }) });
+    mockApi({ "POST /api/v1/search": () => ({ ...result, matches: 0, payees: [], recent: [], first_date: null, last_date: null }) });
     renderApp(<Search />, "/search?q=yacht");
     expect(await screen.findByRole("heading", { name: /Nothing matched/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Ask the analyst instead/ })).toBeInTheDocument();

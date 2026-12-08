@@ -62,7 +62,7 @@ class ImportOut(BaseModel):
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, dependencies=[Depends(rate_limit("uploads"))])
-async def upload_statement(
+def upload_statement(
     background: BackgroundTasks,
     file: UploadFile = File(...),
     user: CurrentUser = Depends(get_current_user),
@@ -72,9 +72,10 @@ async def upload_statement(
     if not any(name.lower().endswith(ext) for ext in ALLOWED_EXTENSIONS):
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Upload a .csv or .pdf statement")
     limit = settings.max_upload_mb * 1024 * 1024
-    # Read in memory with a hard cap; the file is never written to disk.
-    data = await file.read(limit + 1)
-    await file.close()
+    # A plain (not async) route: FastAPI runs it in a worker thread, so reading a big PDF does not
+    # stop the API answering everyone else. Read with a hard cap.
+    data = file.file.read(limit + 1)
+    file.file.close()
     if len(data) > limit:
         raise HTTPException(413, f"File is larger than {settings.max_upload_mb} MB")
     if not data:

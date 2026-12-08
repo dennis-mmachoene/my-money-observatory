@@ -51,3 +51,20 @@ def test_glued_word_is_split_at_category_column():
     word = {"text": "45Salary", "x0": 284, "x1": 322, "top": 10, "bottom": 18, "chars": chars}
     parts = _split_at([word], 296)
     assert [p["text"] for p in parts] == ["45", "Salary"]
+
+
+def test_a_pdf_that_is_not_a_capitec_statement_is_refused_after_page_one():
+    """Audit F3: a long unrelated PDF must be turned away before every page is parsed."""
+    import io
+
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    for page in range(40):
+        c.drawString(72, 760, f"Quarterly newsletter, page {page + 1}")
+        c.showPage()
+    c.save()
+    with pytest.raises(PdfFormatError, match="Capitec"):
+        extract_capitec_pdf(buf.getvalue())
