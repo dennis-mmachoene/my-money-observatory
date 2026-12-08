@@ -50,22 +50,52 @@ def reply(content, stop="end_turn", tokens=(100, 50)):
     )
 
 
-class FakeClaude:
-    """Asks for one tool, then answers quoting the first figure the tool returned."""
+class FakeStream:
+    """Stands in for the SDK's streaming helper: text arrives in small pieces."""
 
-    def __init__(self, extra_text=""):
+    def __init__(self, message):
+        self.message = message
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+    @property
+    def text_stream(self):
+        for block in self.message.content:
+            if block.type == "text":
+                for i in range(0, len(block.text), 3):  # 3 characters at a time, so "Person 1" gets split
+                    yield block.text[i : i + 3]
+
+    def get_final_message(self):
+        return self.message
+
+
+class FakeClaude:
+    """Asks for its tools, then answers quoting the first figure the spending tool returned."""
+
+    def __init__(self, extra_text="", tools=(("spending_breakdown", {}),)):
         self.calls: list[dict] = []
         self.extra_text = extra_text
+        self.tools = tools
         self.messages = self
 
     def create(self, **kwargs):
         self.calls.append(json.loads(json.dumps(kwargs, default=str)))
         last = kwargs["messages"][-1]
         if isinstance(last["content"], str):
-            return reply([ToolUseBlock(id="t1", type="tool_use", name="spending_breakdown", input={})], "tool_use")
+            uses = [
+                ToolUseBlock(id=f"t{i + 1}", type="tool_use", name=n, input=a) for i, (n, a) in enumerate(self.tools)
+            ]
+            return reply([TextBlock(type="text", text="Let me look."), *uses], "tool_use")
         result = json.loads(last["content"][0]["content"])
         figure = result["total_spent"]
         return reply([TextBlock(type="text", text=f"You spent {figure}. Person 1 got money too.{self.extra_text}")])
+
+    def stream(self, **kwargs):
+        return FakeStream(self.create(**kwargs))
 
 
 @pytest.fixture
@@ -99,7 +129,7 @@ def test_ask_runs_tools_restores_names_and_checks_figures(client, fake):
     assert PERSON.lower() not in sent.lower() and "Person 1" in sent
     # The documented loop: assistant content returned unchanged, then the matching tool_result.
     second = fake.calls[1]["messages"]
-    assert second[-2]["content"][0]["type"] == "tool_use"
+    assert second[-2]["content"][1]["type"] == "tool_use"
     assert second[-1]["content"][0]["tool_use_id"] == "t1"
 
 
@@ -203,3 +233,70 @@ def test_an_empty_key_means_switched_off(monkeypatch):
     with TestClient(app) as c:
         assert c.get("/api/v1/analyst/status").json()["configured"] is False
         assert c.post("/api/v1/analyst/ask", json={"question": "Spending?"}).status_code == 503
+
+
+def events(response) -> list[tuple[str, dict]]:
+    out = []
+    for block in response.text.strip().split("\n\n"):
+        lines = dict(line.split(": ", 1) for line in block.splitlines())
+        out.append((lines["event"], json.loads(lines["data"])))
+    return out
+
+
+def test_stream_sends_status_then_words_then_the_checked_answer(client, fake):
+    r = client.post("/api/v1/analyst/ask/stream", json={"question": f"What did {PERSON} get?"})
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/event-stream")
+    evs = events(r)
+    kinds = [k for k, _ in evs]
+    assert kinds[0] == "text" and "status" in kinds and kinds[-1] == "done"
+    assert evs[kinds.index("status")][1]["text"] == "Breaking down your spending"
+    after_status = kinds.index("status") + 1
+    streamed = "".join(d["text"] for k, d in evs[after_status:] if k == "text")
+    done = evs[-1][1]
+    assert streamed == done["message"]["text"]  # names restored even though "Person 1" arrived in pieces
+    assert PERSON in streamed and "Person 1" not in streamed
+    assert done["message"]["unchecked"] == [] and done["conversation_id"]
+    assert PERSON.lower() not in json.dumps(fake.calls).lower()
+    listed = client.get("/api/v1/analyst/conversations").json()["conversations"]
+    assert [c["id"] for c in listed] == [done["conversation_id"]]
+
+
+def test_stream_failure_is_reported_and_nothing_is_saved(client):
+    class Down(FakeClaude):
+        def stream(self, **_):
+            raise anthropic.APIConnectionError(request=httpx.Request("POST", "https://api.anthropic.com"))
+
+    app.dependency_overrides[get_client] = Down
+    evs = events(client.post("/api/v1/analyst/ask/stream", json={"question": "Spending?"}))
+    assert evs == [("error", {"detail": "Claude could not be reached just now. Try again in a minute."})]
+    with session_scope() as s:
+        assert s.query(Conversation).count() == 0
+
+
+def test_stream_checks_come_first(client, monkeypatch):
+    monkeypatch.setenv("MMO_AI_DAILY_TOKEN_BUDGET", "0")
+    get_settings.cache_clear()
+    assert client.post("/api/v1/analyst/ask/stream", json={"question": "Hi"}).status_code == 429
+    assert (
+        client.post("/api/v1/analyst/ask/stream", json={"question": "Hi", "conversation_id": "nope"}).status_code == 404
+    )
+
+
+def test_goals_and_charts_are_saved_with_the_answer(client):
+    app.dependency_overrides[get_client] = lambda: FakeClaude(
+        tools=(
+            ("spending_breakdown", {}),
+            ("remember_goal", {"goal": "Keep sending Person 1 R500 a month"}),
+            ("add_chart", {"source": "income_vs_spending", "months": 6}),
+        )
+    )
+    msg = client.post("/api/v1/analyst/ask", json={"question": "Remember my goal"}).json()["message"]
+    assert msg["goals_saved"] == [f"Keep sending {PERSON} R500 a month"]
+    assert msg["charts"][0]["title"] == "Income and spending by month" and msg["charts"][0]["kind"] == "bar"
+    goals = client.get("/api/v1/analyst/goals").json()["goals"]
+    assert [g["text"] for g in goals] == [f"Keep sending {PERSON} R500 a month"]
+    tables = client.get("/api/v1/account/export").json()["tables"]
+    assert len(tables["goals"]) == 1
+    assert client.delete(f"/api/v1/analyst/goals/{goals[0]['id']}").status_code == 200
+    assert client.get("/api/v1/analyst/goals").json()["goals"] == []
+    assert client.delete(f"/api/v1/analyst/goals/{goals[0]['id']}").status_code == 404

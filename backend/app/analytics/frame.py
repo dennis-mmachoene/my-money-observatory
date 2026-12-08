@@ -27,6 +27,7 @@ COLUMNS = [
     "category",
     "is_fee",
     "is_internal_transfer",
+    "account_id",
 ]
 
 
@@ -54,6 +55,8 @@ def prepare(df: pd.DataFrame) -> pd.DataFrame:
     df["fixed"] = df["category"].map(lambda c: CATEGORIES[c].fixed if c in CATEGORIES else False)
     df["month"] = df["posting_date"].dt.to_period("M").astype(str)
     df["merchant"] = df["merchant"].fillna(df["description"])
+    if "account_id" not in df:
+        df["account_id"] = None
     return df
 
 

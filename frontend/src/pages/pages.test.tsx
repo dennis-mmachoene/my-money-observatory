@@ -3,9 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import App from "../App";
 import type { TransactionDetail } from "../lib/types";
-import { calls, fixtures, mockApi, renderApp } from "../test/utils";
+import { Route, Routes } from "react-router";
+import { calls, fixtures, mockApi, renderApp, sse } from "../test/utils";
 import Account from "./Account";
 import Ask from "./Ask";
+import Search from "./Search";
 import Future from "./Future";
 import Home from "./Home";
 import Patterns from "./Patterns";
@@ -318,12 +320,14 @@ describe("Rules", () => {
 });
 
 describe("Ask", () => {
-  const answer = (over: Partial<{ text: string; unchecked: string[] }> = {}) => ({
+  const answer = (over: Partial<{ text: string; unchecked: string[]; charts: unknown[]; goals_saved: string[] }> = {}) => ({
     id: 2,
     role: "assistant" as const,
     text: "You spent R3 000.00 on groceries.\n\n- Most of it at Pick n Pay\n- Zandi got R500.00",
     unchecked: [],
     tools_used: ["spending_breakdown"],
+    charts: [],
+    goals_saved: [],
     created_at: "2026-12-06T10:00:00Z",
     ...over,
   });
@@ -331,7 +335,10 @@ describe("Ask", () => {
     id: "c1",
     title: "Where did my money go?",
     disclaimer: "Educational analysis of your own data.",
-    messages: [{ id: 1, role: "user", text: "Where did my money go?", unchecked: [], tools_used: [], created_at: "2026-12-06T10:00:00Z" }, answer(over)],
+    messages: [
+      { id: 1, role: "user", text: "Where did my money go?", unchecked: [], tools_used: [], charts: [], goals_saved: [], created_at: "2026-12-06T10:00:00Z" },
+      answer(over),
+    ],
   });
 
   it("says how to switch it on when there is no key", async () => {
@@ -341,21 +348,72 @@ describe("Ask", () => {
     expect(screen.getByText("MMO_ANTHROPIC_API_KEY")).toBeInTheDocument();
   });
 
-  it("asks a question and shows the answer with its checks", async () => {
+  it("streams the answer, then shows it with its checks", async () => {
     const api = mockApi({
-      "POST /api/v1/analyst/ask": () => ({ conversation_id: "c1", title: "Where did my money go?", message: answer(), disclaimer: "" }),
+      "POST /api/v1/analyst/ask/stream": () =>
+        sse([
+          ["text", { text: "Let me look." }],
+          ["status", { text: "Breaking down your spending" }],
+          ["text", { text: "You spent R3 000.00 " }],
+          ["text", { text: "on groceries." }],
+          ["done", { conversation_id: "c1", title: "Where did my money go?", message: answer() }],
+        ]),
       "GET /api/v1/analyst/conversations/c1": () => detail(),
     });
     const user = userEvent.setup();
     renderApp(<Ask />, "/ask");
     await user.type(await screen.findByRole("textbox", { name: "Your question" }), "Where did my money go?");
     await user.click(screen.getByRole("button", { name: "Ask" }));
-    expect(await screen.findByText(/You spent R3 000.00 on groceries/)).toBeInTheDocument();
+    expect(await screen.findByText(/Every amount was checked/)).toBeInTheDocument();
+    expect(screen.getByText(/You spent R3 000.00 on groceries/)).toBeInTheDocument();
     expect(screen.getByText("Most of it at Pick n Pay")).toBeInTheDocument(); // the list is a real list
-    expect(screen.getByText(/Every amount was checked/)).toBeInTheDocument();
     expect(screen.getByText(/Looked at: spending breakdown/)).toBeInTheDocument();
+    expect(screen.queryByText("Let me look.")).not.toBeInTheDocument();
     const post = api.mock.calls.find(([, init]) => init?.method === "POST")!;
     expect(JSON.parse(String(post[1]!.body))).toEqual({ question: "Where did my money go?" });
+  });
+
+  it("shows a plain message when the answer fails part way", async () => {
+    mockApi({
+      "POST /api/v1/analyst/ask/stream": () =>
+        sse([["error", { detail: "Claude could not be reached just now. Try again in a minute." }]]),
+    });
+    const user = userEvent.setup();
+    renderApp(<Ask />, "/ask");
+    await user.type(await screen.findByRole("textbox", { name: "Your question" }), "Spending?");
+    await user.click(screen.getByRole("button", { name: "Ask" }));
+    expect(await screen.findByText(/Claude could not be reached just now/)).toBeInTheDocument();
+  });
+
+  it("shows charts and saved goals with the answer, and lists goals to delete", async () => {
+    const api = mockApi({
+      "GET /api/v1/analyst/conversations/c1": () =>
+        detail({
+          goals_saved: ["Spend under R1 000 a month on takeaways"],
+          charts: [{ kind: "bar", title: "Income and spending by month", x: ["2026-01", "2026-02"], series: [{ name: "Income", values: [900000, 950000] }, { name: "Spending", values: [400000, 410000] }] }],
+        }),
+      "GET /api/v1/analyst/goals": () => ({ goals: [{ id: "g1", text: "Spend under R1 000 a month on takeaways", created_at: "2026-12-07T10:00:00Z" }] }),
+      "DELETE /api/v1/analyst/goals/g1": () => ({ deleted: "g1" }),
+    });
+    const user = userEvent.setup();
+    renderApp(<Ask />, "/ask?c=c1");
+    expect(await screen.findByText(/Saved as a goal: Spend under R1 000 a month on takeaways/)).toBeInTheDocument();
+    expect(screen.getByText("Income and spending by month")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show table" }));
+    expect(screen.getByRole("cell", { name: /^R9.500$/ })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Delete goal: Spend under R1 000 a month on takeaways" }));
+    await waitFor(() => expect(calls(api)).toContain("DELETE /api/v1/analyst/goals/g1"));
+  });
+
+  it("asks a question handed over from search straight away", async () => {
+    const api = mockApi({
+      "POST /api/v1/analyst/ask/stream": () => sse([["done", { conversation_id: "c1", title: "t", message: answer() }]]),
+      "GET /api/v1/analyst/conversations/c1": () => detail(),
+    });
+    renderApp(<Ask />, "/ask?q=how%20much%20on%20fuel%3F");
+    await waitFor(() => expect(calls(api)).toContain("POST /api/v1/analyst/ask/stream"));
+    const post = api.mock.calls.find(([, init]) => init?.method === "POST")!;
+    expect(JSON.parse(String(post[1]!.body))).toEqual({ question: "how much on fuel?" });
   });
 
   it("warns about amounts that did not come from your data", async () => {
@@ -367,13 +425,13 @@ describe("Ask", () => {
 
   it("asks a suggested question in one tap", async () => {
     const api = mockApi({
-      "POST /api/v1/analyst/ask": () => ({ conversation_id: "c1", title: "t", message: answer(), disclaimer: "" }),
+      "POST /api/v1/analyst/ask/stream": () => sse([["done", { conversation_id: "c1", title: "t", message: answer() }]]),
       "GET /api/v1/analyst/conversations/c1": () => detail(),
     });
     const user = userEvent.setup();
     renderApp(<Ask />, "/ask");
     await user.click(await screen.findByRole("button", { name: "Am I spending more than I earn?" }));
-    await waitFor(() => expect(calls(api)).toContain("POST /api/v1/analyst/ask"));
+    await waitFor(() => expect(calls(api)).toContain("POST /api/v1/analyst/ask/stream"));
   });
 
   it("deletes a past conversation", async () => {
@@ -400,5 +458,70 @@ describe("Learning", () => {
     expect(await screen.findByRole("heading", { name: "The category model learns by itself" })).toBeInTheDocument();
     expect(screen.getByText(/automatically, after an upload\. It passed its test and is in use and changed 42 transaction/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Learn now" })).toBeInTheDocument();
+  });
+});
+
+describe("Search", () => {
+  const result = {
+    query: "pick n pay",
+    looks_like_question: false,
+    matches: 7,
+    total_out: 560000,
+    total_in: 0,
+    first_date: "2026-01-02",
+    last_date: "2026-07-02",
+    categories: [],
+    payees: [{ name: "Pick n Pay", transactions: 7, total_out: 560000, total_in: 0, last_date: "2026-07-02" }],
+    recent: [{ id: "t1", date: "2026-07-02", merchant: "Pick n Pay", amount_cents: -80000, category: "groceries", label: "Groceries" }],
+  };
+
+  it("shows totals, who and where, and the newest matches", async () => {
+    mockApi({ "GET /api/v1/search": () => result });
+    renderApp(<Search />, "/search?q=pick%20n%20pay");
+    expect(await screen.findByRole("heading", { name: /7 transactions from/ })).toBeInTheDocument();
+    expect(screen.getByText("R5 600 went out and R0 came in.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See all 7 in Transactions" })).toHaveAttribute("href", "/transactions?q=pick%20n%20pay");
+  });
+
+  it("sends a question to the analyst instead of searching", async () => {
+    const api = mockApi({});
+    const user = userEvent.setup();
+    renderApp(
+      <Routes>
+        <Route path="/search" element={<Search />} />
+        <Route path="/ask" element={<p>The analyst</p>} />
+      </Routes>,
+      "/search",
+    );
+    await user.type(screen.getByRole("searchbox", { name: /Search your money/ }), "how much did I spend on fuel?");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    expect(await screen.findByText("The analyst")).toBeInTheDocument();
+    expect(calls(api).some((c) => c.startsWith("GET /api/v1/search"))).toBe(false);
+  });
+
+  it("says when nothing matched", async () => {
+    mockApi({ "GET /api/v1/search": () => ({ ...result, matches: 0, payees: [], recent: [], first_date: null, last_date: null }) });
+    renderApp(<Search />, "/search?q=yacht");
+    expect(await screen.findByRole("heading", { name: /Nothing matched/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Ask the analyst instead/ })).toBeInTheDocument();
+  });
+});
+
+describe("What's new", () => {
+  it("lists what is going on, with a link for each", async () => {
+    mockApi({
+      "GET /api/v1/analytics/briefing": () => ({
+        as_of: "2026-11-28",
+        disclaimer: "",
+        items: [
+          { kind: "month", title: "November so far", text: "By day 28 you have spent R9 000.00.", link: "/spending" },
+          { kind: "stale", title: "Your newest transaction is from 28 November 2026", text: "That is 30 days ago.", link: "/upload" },
+        ],
+      }),
+    });
+    renderApp(<Home />, "/");
+    expect(await screen.findByRole("heading", { name: "What's new" })).toBeInTheDocument();
+    expect(screen.getByText("November so far")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Add a statement/ })).toHaveAttribute("href", "/upload");
   });
 });

@@ -1,6 +1,6 @@
 import { AlertCircle, BookCheck, Flag, Search, SlidersHorizontal, Sparkles, UserCheck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { Sheet } from "../components/Sheet";
 import { Button, Card, ErrorNote, Loading, PageHeader, Query } from "../components/ui";
 import { dateTimeLabel, dayLabel } from "../lib/dates";
@@ -29,7 +29,8 @@ function useDebounced<T>(value: T, ms = 300): T {
 const field = "min-h-11 w-full rounded-xl border border-line bg-card px-3";
 
 export default function Transactions() {
-  const [search, setSearch] = useState("");
+  const [params] = useSearchParams();
+  const [search, setSearch] = useState(() => (params.get("q") ?? "").slice(0, 100));
   const [filters, setFilters] = useState<TransactionFilters>({});
   const [showFilters, setShowFilters] = useState(false);
   const [page, setPage] = useState(0);

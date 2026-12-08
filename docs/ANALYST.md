@@ -56,10 +56,44 @@ rounds of tool calls the app stops and asks for a narrower question.
 | `financial_health` | Ratios, savings rate estimate, surplus months |
 | `habits` | Behaviour signals with their evidence |
 | `category_trend` | Month-by-month spending in one category |
+| `briefing` | What is going on right now (the same briefing as Home's "What's new") |
+| `biggest_payments` | The largest single payments out or in for a period |
+| `weekday_pattern` | Average spending per day of the week, and by time of day when times are known |
+| `balances` | The balance on the newest statement, and at each month end |
+| `remember_goal` | Saves a goal you stated or agreed to (see Goals) |
+| `list_goals` | Your saved goals |
+| `add_chart` | Draws a chart under the answer (see Charts) |
 
 The tools reuse the same analytics and models as the dashboard, so the Ask screen and the charts never
 disagree. Every result says what kind of finding it is: actual, calculated, statistical, machine
 learning or estimate.
+
+## Answers appear word by word
+
+The Ask screen uses `POST /api/v1/analyst/ask/stream`, which sends server-sent events:
+
+| Event | Meaning |
+|---|---|
+| `status` | What is being looked at ("Breaking down your spending"). Any text shown before it was a short preamble and is cleared |
+| `text` | The next piece of the answer, with names already turned back from aliases |
+| `done` | The saved answer after the figure check. It replaces the streamed text |
+| `error` | A plain message. Nothing from that question was saved |
+
+Checks that can fail early (no data, daily allowance used up, someone else's conversation) are answered
+before the stream starts, with the usual status codes. `POST /api/v1/analyst/ask` still answers in one go.
+
+## Goals
+
+When you state a goal ("I want to keep takeaways under R700 a month") or agree to one the analyst
+suggests, it saves it. The answer says so, the goal is listed under **Your goals** on the Ask screen,
+and the analyst keeps it in mind in later conversations. Delete any goal there. At most 20. Goals that
+mention a person are stored with the real name; Claude still only sees the alias.
+
+## Charts
+
+Claude can ask for a chart (income and spending by month, one category over time, spending by
+category, or month-end balances). It never supplies the numbers: the app computes them from your data
+and draws them under the answer, with a table view like every other chart. At most two per answer.
 
 ## What Claude sees, and what it never sees
 
@@ -131,8 +165,14 @@ It proves that names never reach Claude, that the loop sends tool results correc
 are flagged, that other people's conversations are invisible, and that the daily allowance holds.
 `tests/test_ai_tools.py` runs every tool and checks that no name or raw description leaks.
 
-## Not built yet
+## Search and What's new
 
-- Remembering goals you confirm ("save R2 000 a month") across conversations.
-- Charts inside answers.
-- Streaming the answer word by word.
+These two do not use Claude at all.
+
+- **Search** (`GET /api/v1/search?q=`, the Search screen and the box on Home): a shop, a person, a
+  category or any word from your statements gives the number of matches, money out and in, the date
+  range, who and where, and the newest matches. Text that looks like a question goes to the analyst.
+- **What's new** (`GET /api/v1/analytics/briefing`, on Home): whether your data is up to date, spending
+  this month so far against what you usually spend by the same day, regular payments due in the next
+  two weeks, the category that changed most last month, and recent unusual payments. The analyst's
+  `briefing` tool returns the same findings, so both say the same thing.

@@ -64,6 +64,8 @@ const ROUTES: [RegExp, Handler][] = [
   [/^\/api\/v1\/rules$/, () => ({ rules: [], explanation: "" })],
   [/^\/api\/v1\/analyst\/status$/, () => ({ configured: true, model: "claude-sonnet-5-5", daily_allowance_used_pct: 0, disclaimer: "Educational analysis of your own data." })],
   [/^\/api\/v1\/analyst\/conversations$/, () => ({ conversations: [] })],
+  [/^\/api\/v1\/analyst\/goals$/, () => ({ goals: [] })],
+  [/^\/api\/v1\/analytics\/briefing$/, () => ({ as_of: null, items: [], disclaimer: "" })],
 ];
 
 function json(body: unknown, status = 200, headers: Record<string, string> = {}) {
@@ -80,7 +82,10 @@ export function mockApi(overrides: Record<string, Handler | { status: number; bo
     const method = (init.method ?? "GET").toUpperCase();
     const override = overrides[`${method} ${url.pathname}`];
     if (override) {
-      if (typeof override === "function") return json(override(url, init));
+      if (typeof override === "function") {
+        const out = override(url, init);
+        return out instanceof Response ? out : json(out);
+      }
       return json(override.body, override.status, override.headers);
     }
     if (method === "GET") {
@@ -109,4 +114,20 @@ export function renderApp(ui: ReactElement, route = "/") {
       </AuthProvider>
     </QueryClientProvider>,
   );
+}
+
+/** A server-sent event stream, as the analyst's /ask/stream sends it. */
+export function sse(events: [string, unknown][]): Response {
+  const text = events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join("");
+  const bytes = new TextEncoder().encode(text);
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      // Two pieces that split an event in the middle, like a real network can.
+      const cut = Math.floor(bytes.length / 2);
+      controller.enqueue(bytes.slice(0, cut));
+      controller.enqueue(bytes.slice(cut));
+      controller.close();
+    },
+  });
+  return new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } });
 }

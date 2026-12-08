@@ -55,4 +55,5 @@ flowchart LR
 | `anomaly_feedback` | Unusual items the user dismissed or confirmed (Phase 3) |
 | `user_rules` | Rules the user taught the app, applied to past and future transactions |
 | `conversations` | Conversations with the analyst (Phase 6) |
-| `conversation_messages` | Each question and answer, tools used, checked amounts, tokens (Phase 6) |
+| `conversation_messages` | Each question and answer, tools used, checked amounts, charts, saved goals, tokens (Phase 6) |
+| `goals` | Goals the analyst remembers between conversations (Phase 6) |

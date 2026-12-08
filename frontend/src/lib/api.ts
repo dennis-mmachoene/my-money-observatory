@@ -88,3 +88,51 @@ export async function download(path: string, filename: string): Promise<void> {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+/**
+ * POST and read a server-sent event stream (the analyst's word-by-word answers).
+ * Calls onEvent for each event as it arrives. Errors before the stream starts throw an ApiError.
+ */
+export async function streamPost(
+  path: string,
+  body: unknown,
+  onEvent: (event: string, data: unknown) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const headers = new Headers({ "Content-Type": "application/json", Accept: "text/event-stream" });
+  const token = await accessToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/api/v1${path}`, { method: "POST", body: JSON.stringify(body), headers, signal });
+  } catch (e) {
+    if (signal?.aborted) return;
+    void e;
+    throw new ApiError(0, "Cannot reach the server. Check your connection, or that the API is running.");
+  }
+  if (!res.ok || !res.body) {
+    const data = await res.json().catch(() => null);
+    const retry = res.headers.get("Retry-After");
+    throw new ApiError(res.status, messageFrom(res.status, data), retry ? Number(retry) : null);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
+    let cut: number;
+    while ((cut = buffer.indexOf("\n\n")) >= 0) {
+      const block = buffer.slice(0, cut);
+      buffer = buffer.slice(cut + 2);
+      let event = "message";
+      let data = "";
+      for (const line of block.split("\n")) {
+        if (line.startsWith("event: ")) event = line.slice(7);
+        else if (line.startsWith("data: ")) data += line.slice(6);
+      }
+      if (data) onEvent(event, JSON.parse(data));
+    }
+    if (done) break;
+  }
+}

@@ -26,8 +26,11 @@ analytics, machine learning insights and plain-English explanations of how your 
 
 - A mobile-first web app: every chart answers a question in plain words and can be read as a table.
 - Ask about your money in plain words. Claude answers from your own data through read-only tools, never
-  sees people's names, and every rand amount in an answer is checked. Optional: needs an Anthropic API
-  key (see [docs/ANALYST.md](docs/ANALYST.md)).
+  sees people's names, and every rand amount in an answer is checked. Answers appear word by word, can
+  include charts drawn from your data, and remember goals you set. Optional: needs an Anthropic API key
+  (see [docs/ANALYST.md](docs/ANALYST.md)).
+- Search across your money (shops, people, categories) and a "What's new" briefing on Home.
+- The category model learns by itself from your uploads and corrections.
 
 ## Run it locally
 

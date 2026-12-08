@@ -20,6 +20,7 @@ const TABLE_LABEL: Record<string, string> = {
   user_rules: "Your rules",
   conversations: "Conversations with the analyst",
   conversation_messages: "Questions and answers",
+  goals: "Goals the analyst remembers",
 };
 
 const ACTION_LABEL: Record<string, string> = {
@@ -39,6 +40,7 @@ const RULE_ACTION_LABEL: Record<string, string> = {
 function auditLabel(entity: string, action: string): string {
   if (entity === "rule") return RULE_ACTION_LABEL[action] ?? "Changed your rules";
   if (entity === "conversation") return "Deleted a conversation with the analyst";
+  if (entity === "goal") return "Deleted a goal";
   return ACTION_LABEL[action] ?? action;
 }
 

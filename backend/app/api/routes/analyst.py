@@ -7,9 +7,12 @@ is checked against what the tools produced. See app/ai/ and docs/ANALYST.md.
 
 from __future__ import annotations
 
+import json
 import logging
+from collections.abc import Iterator
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -18,8 +21,8 @@ from app.ai import agent
 from app.api.auth import CurrentUser, get_current_user
 from app.api.security import rate_limit
 from app.config import Settings, get_settings
-from app.db import get_session
-from app.models import AuditLog, Conversation, ConversationMessage
+from app.db import get_session, session_scope
+from app.models import AuditLog, Conversation, ConversationMessage, Goal
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/analyst", tags=["analyst"])
@@ -46,6 +49,8 @@ def _message(m: ConversationMessage) -> dict:
         "text": m.text,
         "unchecked": m.unchecked or [],
         "tools_used": m.tools_used or [],
+        "charts": m.charts or [],
+        "goals_saved": m.goals_saved or [],
         "created_at": m.created_at.isoformat(),
     }
 
@@ -130,7 +135,7 @@ def ask(
     except agent.AnalystError as exc:
         raise HTTPException(400, str(exc)) from exc
     except Exception as exc:  # the Anthropic API failed; the details go to the log only
-        if exc.__class__.__module__.startswith("anthropic"):
+        if _is_anthropic_error(exc):
             log.warning("analyst call failed: %s", exc.__class__.__name__)
             raise HTTPException(502, "Claude could not be reached just now. Try again in a minute.") from exc
         raise
@@ -140,3 +145,84 @@ def ask(
         "message": _message(turn.message),
         "disclaimer": DISCLAIMER,
     }
+
+
+def _is_anthropic_error(exc: Exception) -> bool:
+    return exc.__class__.__module__.startswith("anthropic")
+
+
+def _sse(event: str, data: dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+@router.post("/ask/stream", dependencies=[Depends(rate_limit("questions"))])
+def ask_stream(
+    body: Question,
+    user: CurrentUser = Depends(get_current_user),
+    session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+    client: agent.Client = Depends(get_client),
+) -> StreamingResponse:
+    """The same as /ask, but the answer arrives word by word (server-sent events).
+
+    Events: "status" (what is being looked at), "text" (part of the answer), "done" (the saved,
+    checked answer, which replaces the streamed text), "error" (plain message; nothing was saved).
+    """
+    if body.conversation_id:
+        _conversation(session, user.id, body.conversation_id)
+    try:
+        agent.precheck(session, user.id, settings)
+    except agent.BudgetExceeded as exc:
+        raise HTTPException(429, str(exc)) from exc
+    except agent.AnalystError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+    def events() -> Iterator[str]:
+        # The request's own database session is closed by the time this runs, so it opens its own.
+        try:
+            with session_scope() as s:
+                if body.conversation_id:
+                    conv = _conversation(s, user.id, body.conversation_id)
+                else:
+                    conv = Conversation(user_id=user.id, title="")
+                    s.add(conv)
+                    s.flush()
+                for ev in agent.run(s, user.id, conv, body.question, client, settings, stream=True):
+                    if ev["type"] == "done":
+                        yield _sse(
+                            "done",
+                            {"conversation_id": conv.id, "title": conv.title, "message": _message(ev["message"])},
+                        )
+                    else:
+                        yield _sse(ev["type"], {"text": ev["text"]})
+        except agent.AnalystError as exc:
+            yield _sse("error", {"detail": str(exc)})
+        except Exception as exc:  # nothing from a failed answer is saved (the session rolled back)
+            if _is_anthropic_error(exc):
+                log.warning("analyst stream failed: %s", exc.__class__.__name__)
+                yield _sse("error", {"detail": "Claude could not be reached just now. Try again in a minute."})
+            else:
+                log.exception("analyst stream failed")
+                yield _sse("error", {"detail": "Something went wrong. Nothing was saved. Try again."})
+
+    return StreamingResponse(
+        events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+    )
+
+
+@router.get("/goals")
+def list_goals(user: CurrentUser = Depends(get_current_user), session: Session = Depends(get_session)) -> dict:
+    rows = session.scalars(select(Goal).where(Goal.user_id == user.id).order_by(Goal.created_at)).all()
+    return {"goals": [{"id": g.id, "text": g.text, "created_at": g.created_at.isoformat()} for g in rows]}
+
+
+@router.delete("/goals/{goal_id}")
+def delete_goal(
+    goal_id: str, user: CurrentUser = Depends(get_current_user), session: Session = Depends(get_session)
+) -> dict:
+    goal = session.scalar(select(Goal).where(Goal.id == goal_id, Goal.user_id == user.id))
+    if goal is None:
+        raise HTTPException(404, "Goal not found")
+    session.delete(goal)
+    session.add(AuditLog(user_id=user.id, entity="goal", entity_id=goal_id, action="delete"))
+    return {"deleted": goal_id}

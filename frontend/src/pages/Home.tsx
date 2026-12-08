@@ -1,4 +1,4 @@
-import { MessageCircleQuestion, Upload } from "lucide-react";
+import { ArrowUpRight, Upload } from "lucide-react";
 import { Link } from "react-router";
 import { ChartCard } from "../charts/ChartCard";
 import { InOutChart } from "../charts/charts";
@@ -6,8 +6,9 @@ import { useChartColors } from "../charts/theme";
 import { Card, Disclaimer, KindChip, Query, QuestionCard } from "../components/ui";
 import { dayLabel, monthLabel } from "../lib/dates";
 import { signedPct, wholeRands } from "../lib/money";
-import { useAnomalies, useBehaviour, useOverview } from "../lib/queries";
+import { useAnomalies, useBehaviour, useBriefing, useOverview } from "../lib/queries";
 import type { MonthSummary, Overview } from "../lib/types";
+import { SearchBox } from "../components/SearchBox";
 
 export default function Home() {
   const overview = useOverview();
@@ -72,7 +73,9 @@ function HomeBody({ o }: { o: Overview }) {
   return (
     <div className="space-y-5">
       <h1 className="sr-only">Home: your money at a glance</h1>
+      <SearchBox />
       {latest && <MonthSentence m={latest} />}
+      <WhatsNew />
 
       <ChartCard
         question="Did more come in than went out each month?"
@@ -103,14 +106,6 @@ function HomeBody({ o }: { o: Overview }) {
         <HealthCard o={o} />
         <WorthALook />
       </div>
-
-      <Card tone="brand">
-        <h2 className="text-lg font-semibold">Have a question these charts do not answer?</h2>
-        <p className="mt-1 max-w-prose text-muted">Ask in plain words, such as "why was March so expensive?". The answer comes from your own statements.</p>
-        <Link to="/ask" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand px-4 font-semibold text-on-brand">
-          <MessageCircleQuestion aria-hidden size={18} /> Ask about your money
-        </Link>
-      </Card>
 
       <Card>
         <h2 className="text-lg font-semibold">What these numbers are based on</h2>
@@ -193,3 +188,36 @@ function WorthALook() {
     </QuestionCard>
   );
 }
+
+/** What's going on right now: a few findings counted from your transactions. */
+function WhatsNew() {
+  const briefing = useBriefing();
+  const items = briefing.data?.items ?? [];
+  if (!items.length) return null;
+  return (
+    <Card>
+      <h2 className="text-lg font-semibold">What's new</h2>
+      <ul className="mt-2 divide-y divide-line">
+        {items.map((i) => (
+          <li key={i.kind} className="py-3">
+            <p className="font-semibold">{i.title}</p>
+            <p className="mt-0.5 max-w-prose text-muted">{i.text}</p>
+            {i.link && (
+              <Link to={i.link} className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-brand-ink">
+                {LINK_TEXT[i.kind]} <ArrowUpRight aria-hidden size={16} />
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+const LINK_TEXT: Record<string, string> = {
+  stale: "Add a statement",
+  month: "See spending",
+  upcoming: "See regular payments",
+  change: "See spending",
+  unusual: "See what stood out",
+};

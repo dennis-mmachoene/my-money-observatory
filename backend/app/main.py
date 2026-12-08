@@ -10,7 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import account, analyst, analytics, imports, ml, rules, transactions
+from app.api.routes import account, analyst, analytics, imports, ml, rules, search, transactions
 from app.api.security import SecurityMiddleware, rate_limit
 from app.config import get_settings
 from app.db import DatabaseConfigError, get_engine
@@ -54,7 +54,7 @@ async def lifespan(_: FastAPI):
 settings = get_settings()
 app = FastAPI(
     title="My Money Observatory API",
-    version="0.6.0",
+    version="0.7.0",
     lifespan=lifespan,
     # No interactive docs in production: they advertise every endpoint to anyone.
     docs_url=None if settings.is_production else "/docs",
@@ -92,7 +92,7 @@ async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
 
 
 api_limits = [Depends(rate_limit("requests"))]
-for module in (imports, transactions, rules, analytics, ml, analyst, account):
+for module in (imports, transactions, rules, search, analytics, ml, analyst, account):
     app.include_router(module.router, prefix="/api/v1", dependencies=api_limits)
 
 

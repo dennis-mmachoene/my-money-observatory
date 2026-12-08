@@ -1,4 +1,4 @@
-import { Activity, House, MessageCircleQuestion, ReceiptText, Telescope, TrendingUp, Upload, UserRound, Wallet } from "lucide-react";
+import { Activity, House, MessageCircleQuestion, ReceiptText, Search, Telescope, TrendingUp, Upload, UserRound, Wallet } from "lucide-react";
 import type { ReactNode } from "react";
 import { NavLink } from "react-router";
 import { useAuth } from "../lib/useAuth";
@@ -41,6 +41,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <RailLink key={n.to} {...n} />
           ))}
           <RailLink to="/ask" label="Ask" icon={MessageCircleQuestion} />
+          <RailLink to="/search" label="Search" icon={Search} />
         </nav>
         <div className="mt-auto flex flex-col gap-1 border-t border-line pt-4">
           <RailLink to="/upload" label="Add statements" icon={Upload} />
@@ -53,6 +54,15 @@ export function Layout({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-line bg-page/95 px-4 py-2.5 backdrop-blur lg:hidden">
           <Brand />
           <div className="flex items-center gap-1">
+            <NavLink
+              to="/search"
+              aria-label="Search"
+              className={({ isActive }) =>
+                `grid size-11 place-items-center rounded-xl ${isActive ? "bg-brand-soft text-brand-ink" : "hover:bg-brand-soft"}`
+              }
+            >
+              <Search aria-hidden size={18} />
+            </NavLink>
             <NavLink
               to="/ask"
               className={({ isActive }) =>

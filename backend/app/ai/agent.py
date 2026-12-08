@@ -7,6 +7,9 @@ Follows Anthropic's documented client-tool loop:
      on failure), sending the assistant content back unchanged
   3. stop on any other stop_reason
 
+With stream=True the same loop uses the SDK's streaming helper, so the answer
+appears word by word; names are restored as the text arrives (Restorer).
+
 Then, on our side:
   * names: "Person N" in the answer is turned back into the real name
   * figures: every rand amount in the answer must have come from a tool result in
@@ -17,6 +20,8 @@ Then, on our side:
 from __future__ import annotations
 
 import logging
+import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time
 from typing import Any, Protocol
@@ -28,7 +33,7 @@ from app.ai.privacy import Aliases
 from app.ai.tools import RAND_RE, TOOLS, Context, run_tool
 from app.analytics.frame import load_frame
 from app.config import Settings
-from app.models import AnomalyFeedback, Conversation, ConversationMessage
+from app.models import Account, AnomalyFeedback, Conversation, ConversationMessage, Goal, Transaction
 
 log = logging.getLogger(__name__)
 
@@ -84,6 +89,9 @@ How you work:
   accounts as "Your own account". Refer to them exactly that way; the app shows the real names. Never guess who
   someone is.
 - Use plain everyday English: short sentences, short paragraphs, a short list when it helps. No headings, no tables.
+- For open questions such as "how am I doing?" or "anything I should know?", start with the briefing tool.
+- When a chart would make the answer clearer, call add_chart. Do not repeat the chart's values in words.
+- Save a goal with remember_goal only when they clearly state one or agree to one you suggested.
 - You may ask one short follow-up question when it would sharpen the analysis.
 - This is educational analysis of their own data, not financial, tax or investment advice. Say so briefly when you
   discuss a decision, not in every message.
@@ -173,22 +181,60 @@ def _recent_figures(session: Session, conversation: Conversation) -> set[str]:
     return {f for figs in rows for f in (figs or [])}
 
 
-def ask(
-    session: Session,
-    user_id: str,
-    conversation: Conversation,
-    question: str,
-    client: Client,
-    settings: Settings,
-    today: date | None = None,
-) -> Turn:
-    question = question.strip()
+TOOL_STATUS = {
+    "data_overview": "Checking which months you have",
+    "monthly_totals": "Adding up each month",
+    "spending_breakdown": "Breaking down your spending",
+    "income_breakdown": "Looking at your income",
+    "compare_periods": "Comparing the two periods",
+    "find_transactions": "Searching your transactions",
+    "recurring_payments": "Finding regular payments",
+    "unusual_payments": "Looking for unusual payments",
+    "forecast": "Running the forecast",
+    "financial_health": "Working out your ratios",
+    "habits": "Looking at your habits",
+    "category_trend": "Following the category month by month",
+    "briefing": "Checking what is new",
+    "biggest_payments": "Finding your biggest payments",
+    "weekday_pattern": "Looking at days of the week",
+    "balances": "Reading your balances",
+    "remember_goal": "Saving your goal",
+    "list_goals": "Reading your goals",
+    "add_chart": "Drawing a chart",
+}
+
+
+class Restorer:
+    """Turns "Person 3" back into a name while text streams in, even when an alias is split across chunks."""
+
+    HOLD = re.compile(r"P(?:e(?:r(?:s(?:o(?:n(?:\s{1,2}\d{0,4})?)?)?)?)?)?$")
+
+    def __init__(self, aliases: Aliases):
+        self.aliases = aliases
+        self.buf = ""
+
+    def feed(self, chunk: str) -> str:
+        self.buf += chunk
+        m = self.HOLD.search(self.buf)
+        cut = m.start() if m else len(self.buf)
+        out, self.buf = self.buf[:cut], self.buf[cut:]
+        return self.aliases.restore(out)
+
+    def flush(self) -> str:
+        out, self.buf = self.aliases.restore(self.buf), ""
+        return out
+
+
+def precheck(session: Session, user_id: str, settings: Settings) -> None:
+    """Problems to report before starting, with a proper status code."""
     if tokens_used_today(session, user_id) >= settings.ai_daily_token_budget:
         raise BudgetExceeded("You have used today's question allowance. It resets at midnight (UTC).")
-    df = load_frame(session, user_id)
-    if df.empty:
+    if session.scalar(select(func.count()).select_from(Transaction).where(Transaction.user_id == user_id)) == 0:
         raise AnalystError("Upload a statement first. There is nothing to analyse yet.")
-    aliases = Aliases(df)
+
+
+def _context(session: Session, user_id: str) -> Context:
+    df = load_frame(session, user_id)
     dismissed = set(
         session.scalars(
             select(AnomalyFeedback.anomaly_key).where(
@@ -196,24 +242,54 @@ def ask(
             )
         )
     )
-    ctx = Context(df=df, aliases=aliases, dismissed=dismissed)
+    accounts = {
+        a.id: f"{a.bank.title()} account ending {a.account_mask[-4:]}"
+        for a in session.scalars(select(Account).where(Account.user_id == user_id))
+    }
+    goals = list(session.scalars(select(Goal.text).where(Goal.user_id == user_id).order_by(Goal.created_at)))
+    return Context(df=df, aliases=Aliases(df), dismissed=dismissed, accounts=accounts, goals=goals)
+
+
+def run(
+    session: Session,
+    user_id: str,
+    conversation: Conversation,
+    question: str,
+    client: Client,
+    settings: Settings,
+    today: date | None = None,
+    stream: bool = False,
+) -> Iterator[dict]:
+    """One question, as a series of events:
+    {"type": "text", "text": ...}       part of the answer (stream=True only), names already restored
+    {"type": "status", "text": ...}     the tools now running; any text shown so far was a preamble
+    {"type": "done", "message": msg}    the saved answer, checked, with the final text
+    """
+    question = question.strip()
+    precheck(session, user_id, settings)
+    ctx = _context(session, user_id)
+    aliases, df = ctx.aliases, ctx.df
     messages = _history(session, conversation, aliases)
     messages.append({"role": "user", "content": aliases.hide(question)})
-    system = [
-        {
-            "type": "text",
-            "text": system_prompt(
-                df["posting_date"].min().date(), df["posting_date"].max().date(), today or date.today()
-            ),
-            "cache_control": {"type": "ephemeral"},
-        }
-    ]
+    prompt = system_prompt(df["posting_date"].min().date(), df["posting_date"].max().date(), today or date.today())
+    if ctx.goals:
+        prompt += f"\n- They have {len(ctx.goals)} saved goal(s). Call list_goals when goals matter to the question."
+    system = [{"type": "text", "text": prompt, "cache_control": {"type": "ephemeral"}}]
+    request = {"model": settings.anthropic_model, "max_tokens": MAX_TOKENS, "system": system, "tools": TOOLS}
 
     rounds, tokens, final = 0, 0, None
     while True:
-        resp = client.messages.create(
-            model=settings.anthropic_model, max_tokens=MAX_TOKENS, system=system, tools=TOOLS, messages=messages
-        )
+        if stream:
+            restorer = Restorer(aliases)
+            with client.messages.stream(**request, messages=messages) as s:
+                for chunk in s.text_stream:
+                    if out := restorer.feed(chunk):
+                        yield {"type": "text", "text": out}
+                resp = s.get_final_message()
+            if out := restorer.flush():
+                yield {"type": "text", "text": out}
+        else:
+            resp = client.messages.create(**request, messages=messages)
         tokens += _tokens(getattr(resp, "usage", None))
         if resp.stop_reason != "tool_use":
             final = resp
@@ -221,15 +297,17 @@ def ask(
         rounds += 1
         if rounds > MAX_TOOL_ROUNDS:
             break
+        uses = [b for b in resp.content if getattr(b, "type", None) == "tool_use"]
+        labels = list(dict.fromkeys(TOOL_STATUS.get(b.name, "Working") for b in uses))
+        yield {"type": "status", "text": "; ".join(labels)}
         messages.append({"role": "assistant", "content": [_block(b) for b in resp.content]})
         results = []
-        for b in resp.content:
-            if getattr(b, "type", None) == "tool_use":
-                text, is_error = run_tool(ctx, b.name, b.input)
-                block: dict = {"type": "tool_result", "tool_use_id": b.id, "content": text}
-                if is_error:
-                    block["is_error"] = True
-                results.append(block)
+        for b in uses:
+            text, is_error = run_tool(ctx, b.name, b.input)
+            block: dict = {"type": "tool_result", "tool_use_id": b.id, "content": text}
+            if is_error:
+                block["is_error"] = True
+            results.append(block)
         messages.append({"role": "user", "content": results})
 
     if final is None:
@@ -250,6 +328,8 @@ def ask(
         conversation.title = question[:TITLE_LENGTH] + ("..." if len(question) > TITLE_LENGTH else "")
     conversation.updated_at = datetime.now(UTC)
     session.add(ConversationMessage(conversation_id=conversation.id, user_id=user_id, role="user", text=question))
+    for goal in ctx.new_goals:
+        session.add(Goal(user_id=user_id, text=goal, conversation_id=conversation.id))
     msg = ConversationMessage(
         conversation_id=conversation.id,
         user_id=user_id,
@@ -258,12 +338,30 @@ def ask(
         figures=sorted(ctx.figures),
         unchecked=unchecked,
         tools_used=sorted(set(ctx.calls)),
+        charts=ctx.charts,
+        goals_saved=ctx.new_goals,
         model=settings.anthropic_model,
         tokens=tokens,
     )
     session.add(msg)
     session.flush()
-    return Turn(msg, rounds)
+    yield {"type": "done", "message": msg, "rounds": rounds}
+
+
+def ask(
+    session: Session,
+    user_id: str,
+    conversation: Conversation,
+    question: str,
+    client: Client,
+    settings: Settings,
+    today: date | None = None,
+) -> Turn:
+    """The same turn without streaming."""
+    for event in run(session, user_id, conversation, question, client, settings, today):
+        if event["type"] == "done":
+            return Turn(event["message"], event["rounds"])
+    raise AssertionError("the turn ended without an answer")  # pragma: no cover
 
 
 def make_client(settings: Settings) -> Client:
