@@ -58,16 +58,87 @@ def buckets(df: pd.DataFrame) -> Bucket:
     return Bucket(income, refunds, spending, invested, moved)
 
 
+# Statements rarely line up to the day (a CSV starts at its first transaction), so uncovered stretches
+# this short are treated as covered. A missing statement leaves a gap of weeks, which is still caught.
+GAP_TOLERANCE_DAYS = 3
+
+
+def _merge(intervals: list[tuple[pd.Timestamp, pd.Timestamp]]) -> list[tuple[pd.Timestamp, pd.Timestamp]]:
+    out: list[tuple[pd.Timestamp, pd.Timestamp]] = []
+    tolerance = pd.Timedelta(days=GAP_TOLERANCE_DAYS + 1)
+    for start, end in sorted(intervals):
+        if out and start <= out[-1][1] + tolerance:
+            out[-1] = (out[-1][0], max(out[-1][1], end))
+        else:
+            out.append((start, end))
+    return out
+
+
+def coverage(df: pd.DataFrame) -> dict[str, list[tuple[pd.Timestamp, pd.Timestamp]]]:
+    """Per account, the stretches of days your statements cover.
+
+    Taken from each import's statement period (set by load_frame). Without that, each account's first
+    and last transaction is used, which still copes with accounts that have shorter histories.
+    """
+    spans: dict[str, list[tuple[pd.Timestamp, pd.Timestamp]]] = {}
+    imported = df.attrs.get("coverage")
+    if imported:
+        for account, start, end in imported:
+            spans.setdefault(str(account), []).append((pd.Timestamp(start), pd.Timestamp(end)))
+    else:
+        accounts = df["account_id"].astype(object).where(df["account_id"].notna(), None)
+        for account, dates in df["posting_date"].groupby(accounts.map(str)):
+            spans.setdefault(account, []).append((dates.min(), dates.max()))
+    return {a: _merge(v) for a, v in spans.items()}
+
+
+def _covered_days(spans: list[tuple[pd.Timestamp, pd.Timestamp]], start: pd.Timestamp, end: pd.Timestamp) -> int:
+    """Days of start..end inside the spans (short gaps were already bridged by _merge)."""
+    days = 0
+    for a, b in spans:
+        lo, hi = max(a, start), min(b, end)
+        if lo <= hi:
+            days += (hi - lo).days + 1
+    return days
+
+
+def _month_coverage(
+    spans_by_account: dict[str, list[tuple[pd.Timestamp, pd.Timestamp]]], start: pd.Timestamp, end: pd.Timestamp
+) -> tuple[bool, int]:
+    """(complete, days covered) for one month. Complete only when every account that was in use during
+    the month covers all of it. An account is in use from its first covered day to its last."""
+    length = (end - start).days + 1
+    slack = pd.Timedelta(days=GAP_TOLERANCE_DAYS)
+    worst = None
+    for spans in spans_by_account.values():
+        if spans[0][0] > end or spans[-1][1] < start:
+            continue  # not opened yet, or closed before this month
+        days = _covered_days(spans, start, end)
+        # The very start of the history gets the same tolerance as gaps between statements (a CSV begins
+        # at its first transaction). The end does not: the newest month must not look finished early.
+        if spans[0][0] - slack <= start < spans[0][0]:
+            days += (spans[0][0] - start).days
+        worst = days if worst is None else min(worst, days)
+    if worst is None:
+        return False, 0
+    return worst >= length, min(worst, length)
+
+
 def monthly_summary(df: pd.DataFrame) -> list[dict]:
-    """One row per calendar month in the data, with coverage information."""
+    """One row per calendar month in the data, with coverage information.
+
+    A month is "partial" unless your statements cover every day of it, for every account in use
+    then. Gaps between statements and accounts added later are both noticed.
+    """
     if df.empty:
         return []
-    first, last = df["posting_date"].min(), df["posting_date"].max()
+    spans = coverage(df)
     out = []
     for month, g in df.groupby("month", sort=True):
         period = pd.Period(month, "M")
         start, end = period.start_time.normalize(), period.end_time.normalize()
-        partial = first > start or last < end
+        complete, covered = _month_coverage(spans, start, end)
+        partial = not complete
         b = buckets(g)
         spend = g[g["group"].isin(SPENDING_GROUPS)]
         by_group = {grp: -_sum(spend.loc[spend["group"] == grp, "amount_cents"]) for grp in SPENDING_GROUPS}
@@ -76,7 +147,7 @@ def monthly_summary(df: pd.DataFrame) -> list[dict]:
             {
                 "month": month,
                 "partial": bool(partial),
-                "days_with_data": int(((min(last, end) - max(first, start)).days) + 1),
+                "days_with_data": int(covered),
                 "income": b.income,
                 "income_by_category": {
                     k: int(v) for k, v in income_g.groupby("category")["amount_cents"].sum().items()
@@ -99,6 +170,17 @@ def monthly_summary(df: pd.DataFrame) -> list[dict]:
 def complete_months(monthly: list[dict], n: int | None = None) -> list[dict]:
     full = [m for m in monthly if not m["partial"]]
     return full[-n:] if n else full
+
+
+def consecutive_complete_months(monthly: list[dict]) -> list[dict]:
+    """The newest run of complete months with no month missing in between. Time-series methods
+    (forecasts, seasonal patterns) assume months follow on from each other."""
+    run: list[dict] = []
+    for m in complete_months(monthly):
+        if run and pd.Period(m["month"], "M") != pd.Period(run[-1]["month"], "M") + 1:
+            run = []
+        run.append(m)
+    return run
 
 
 def income_analysis(df: pd.DataFrame, monthly: list[dict], months: int = 12) -> dict:

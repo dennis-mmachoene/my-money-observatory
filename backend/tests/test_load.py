@@ -126,3 +126,18 @@ def test_raw_account_number_not_stored():
         acct = s.scalar(select(Account))
         assert acct.account_mask == "******7890"
         assert ACCOUNT not in acct.account_key
+
+
+def test_statement_period_comes_from_a_capitec_file_name_when_it_fits():
+    from datetime import date
+
+    from app.etl.load import period_from_filename
+
+    name = "account_statement_1-Nov-2026_to_7-Dec-2026.csv"
+    assert period_from_filename(name, date(2026, 11, 2), date(2026, 12, 6)) == (date(2026, 11, 1), date(2026, 12, 7))
+    # A renamed file whose dates do not contain the transactions is ignored.
+    assert period_from_filename(name, date(2026, 10, 20), date(2026, 12, 6)) == (date(2026, 10, 20), date(2026, 12, 6))
+    assert period_from_filename("statement.csv", date(2026, 11, 2), date(2026, 12, 6)) == (
+        date(2026, 11, 2),
+        date(2026, 12, 6),
+    )

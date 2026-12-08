@@ -31,7 +31,7 @@ from collections.abc import Callable
 import numpy as np
 import pandas as pd
 
-from app.analytics.metrics import complete_months
+from app.analytics.metrics import consecutive_complete_months
 from app.ml.common import MIN, rands, unavailable
 
 log = logging.getLogger(__name__)
@@ -169,11 +169,12 @@ def _months_after(last: str, h: int) -> list[str]:
 
 
 def forecast(monthly: list[dict], horizon: int = 3) -> dict:
-    window = complete_months(monthly)[-MAX_HISTORY:]
+    window = consecutive_complete_months(monthly)[-MAX_HISTORY:]
     if len(window) < MIN.forecast_months:
         return unavailable(
             METHOD,
-            f"You have {len(window)} complete months of statements.",
+            f"You have {len(window)} complete months of statements in a row "
+            "(a gap between statements starts the count again).",
             f"Forecasts need at least {MIN.forecast_months}, so they can be tested on months that already happened.",
         )
     months = [m["month"] for m in window]

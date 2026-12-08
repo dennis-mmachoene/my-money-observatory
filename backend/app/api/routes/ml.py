@@ -46,6 +46,7 @@ def status(user: CurrentUser = Depends(get_current_user), session: Session = Dep
     """What each model needs, what you have, and whether it can run."""
     df, monthly = _data(user, session)
     complete = len(metrics.complete_months(monthly))
+    in_a_row = len(metrics.consecutive_complete_months(monthly))
     outs = int(len(anomalies.outflows(df)))
     ts = classifier.training_set(session, user.id)
     run = classifier.last_run(session, user.id)
@@ -60,7 +61,7 @@ def status(user: CurrentUser = Depends(get_current_user), session: Session = Dep
                 item("Unusual payments (Isolation Forest)", "ML", outs, MIN.isolation_forest_rows, "payments"),
                 item("Unusual payments (robust statistics)", "statistics", outs, MIN.robust_z_rows, "payments"),
                 item("Recurring payments", "statistics", int(len(df)), MIN.recurring_occurrences, "transactions"),
-                item("Forecast", "time series", complete, MIN.forecast_months, "complete months"),
+                item("Forecast", "time series", in_a_row, MIN.forecast_months, "complete months in a row"),
                 item("Month types", "ML", complete, MIN.cluster_months, "complete months"),
                 item("Trends", "statistics", complete, MIN.trend_months, "complete months"),
             ],
