@@ -53,8 +53,8 @@ function methodNote(s: ForecastSeries): string {
 function ForecastCards({ f, history }: { f: ForecastData; history: MonthSummary[] }) {
   const colors = useChartColors();
   const series = [
-    { key: "income" as const, name: "Money in", data: f.income, color: colors.series[0]! },
-    { key: "spending" as const, name: "Spending", data: f.spending, color: colors.series[1]! },
+    { key: "income" as const, name: "Money in", data: f.income, color: colors.moneyIn },
+    { key: "spending" as const, name: "Spending", data: f.spending, color: colors.moneyOut },
   ];
   const s = f.estimated_surplus.forecast[0];
   return (
@@ -156,7 +156,7 @@ function TrendsSection() {
               <p className="font-semibold">{t.explanation}</p>
               <ul className="mt-2 divide-y divide-line">
                 {t.items.map((item) => (
-                  <TrendRow key={item.key} t={item} color={colors.series[0]!} />
+                  <TrendRow key={item.key} t={item} color={colors.moneyOut} />
                 ))}
               </ul>
             </>

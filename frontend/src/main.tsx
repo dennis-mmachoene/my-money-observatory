@@ -1,6 +1,4 @@
-import "@fontsource-variable/bricolage-grotesque";
-import "@fontsource/atkinson-hyperlegible/400.css";
-import "@fontsource/atkinson-hyperlegible/700.css";
+import "@fontsource-variable/plus-jakarta-sans";
 import "./index.css";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -10,6 +8,9 @@ import { BrowserRouter } from "react-router";
 import App from "./App";
 import { ApiError } from "./lib/api";
 import { AuthProvider } from "./lib/auth";
+import { startTheme } from "./lib/theme";
+
+startTheme();
 
 const queryClient = new QueryClient({
   defaultOptions: {

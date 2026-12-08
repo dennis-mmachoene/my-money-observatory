@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Confirm your email</title>
+</head>
+<body style="margin:0;padding:0;background:#f2f5f3;">
+<!-- Paste into Supabase: Authentication > Email Templates > Confirm signup. Subject: Welcome to My Money Observatory: confirm your email -->
+<div style="display:none;max-height:0;overflow:hidden;">One tap to confirm your email and get started.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f5f3;">
+  <tr>
+    <td align="center" style="padding:32px 16px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
+        <tr>
+          <td style="background:#163d32;border-radius:20px 20px 0 0;padding:24px 32px;">
+            <table role="presentation" cellpadding="0" cellspacing="0">
+              <tr>
+                <td style="width:36px;height:36px;background:#a3e635;border-radius:10px;text-align:center;vertical-align:middle;font-family:Arial,Helvetica,sans-serif;font-size:18px;font-weight:bold;color:#0d2b21;">M</td>
+                <td style="padding-left:10px;font-family:'Plus Jakarta Sans',Segoe UI,Arial,Helvetica,sans-serif;font-size:17px;font-weight:bold;color:#ffffff;">My Money Observatory</td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="background:#ffffff;border-radius:0 0 20px 20px;padding:32px;font-family:'Plus Jakarta Sans',Segoe UI,Arial,Helvetica,sans-serif;color:#0f241d;">
+            <h1 style="margin:0 0 12px;font-size:24px;line-height:1.25;color:#0f241d;">Welcome. Confirm your email to get started</h1>
+            <p style="margin:0 0 24px;font-size:16px;line-height:1.55;color:#4f6159;">Tap the button below to confirm this is your email. You will then be signed in and can add your first statement.</p>
+            <table role="presentation" cellpadding="0" cellspacing="0">
+              <tr>
+                <td style="background:#a3e635;border-radius:12px;">
+                  <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:bold;color:#0d2b21;text-decoration:none;">Confirm and sign in</a>
+                </td>
+              </tr>
+            </table>
+            <p style="margin:24px 0 0;font-size:14px;line-height:1.55;color:#4f6159;">The link works once and expires after a short time. Open it on the device where you asked for it.</p>
+            <p style="margin:16px 0 0;font-size:14px;line-height:1.55;color:#4f6159;">Did not ask for this? You can ignore this email. Nobody can sign in without the link.</p>
+            <hr style="border:none;border-top:1px solid #dfe6e2;margin:24px 0;">
+            <p style="margin:0;font-size:12px;line-height:1.55;color:#4f6159;">My Money Observatory will never ask for your password, PIN or bank details by email. Educational analysis of your own data, not financial advice.</p>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

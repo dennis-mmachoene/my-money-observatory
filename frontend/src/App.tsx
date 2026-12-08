@@ -4,6 +4,7 @@ import { Layout } from "./components/Layout";
 import { Card, Loading } from "./components/ui";
 import { useAuth } from "./lib/useAuth";
 import Home from "./pages/Home";
+import Landing from "./pages/Landing";
 import SignIn from "./pages/SignIn";
 
 // Screens other than Home load on first visit, which keeps the first page fast on mobile data.
@@ -28,7 +29,24 @@ function NotFound() {
 export default function App() {
   const auth = useAuth();
   if (auth.loading) return <Loading label="Checking sign-in" />;
-  if (auth.mode === "supabase" && !auth.session) return <SignIn />;
+  if (auth.mode === "supabase" && !auth.session) {
+    return (
+      <Routes>
+        <Route path="/sign-in" element={<SignIn />} />
+        <Route path="*" element={<Landing />} />
+      </Routes>
+    );
+  }
+  return (
+    <Routes>
+      {/* In local mode there is no sign-in, so the front page is only shown here, to preview it. */}
+      <Route path="/welcome" element={<Landing />} />
+      <Route path="*" element={<SignedIn />} />
+    </Routes>
+  );
+}
+
+function SignedIn() {
   return (
     <Layout>
       <Suspense fallback={<Loading />}>

@@ -68,10 +68,10 @@ export default function Upload() {
           onDrop={onDrop}
           className={`rounded-2xl border-2 border-dashed p-8 text-center ${dragging ? "border-brand bg-brand-soft" : "border-line bg-card"}`}
         >
-          <FileUp aria-hidden className="mx-auto text-brand" size={36} />
+          <FileUp aria-hidden className="mx-auto text-brand-ink" size={36} />
           <p className="mt-2 font-semibold">Drop statement files here</p>
           <p className="text-sm text-muted">CSV or PDF, up to {MAX_MB} MB each</p>
-          <label className="mt-4 inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-brand px-4 font-semibold text-on-brand focus-within:outline focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-brand">
+          <label className="mt-4 inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-brand px-4 font-semibold text-on-brand focus-within:outline focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-brand-ink">
             {busy ? "Adding…" : "Choose files"}
             <input
               ref={input}

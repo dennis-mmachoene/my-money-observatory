@@ -26,7 +26,9 @@ export function AnswerChart({ chart }: { chart: Chart }) {
     label: label(x, true),
     ...Object.fromEntries(chart.series.map((s, j) => [`s${j}`, s.values[i]])),
   }));
-  const color = (j: number) => colors.series[j % colors.series.length]!;
+  // Money charts wear the money colours: one series reads as spending; two read as in, then out.
+  const palette = chart.series.length === 1 ? [colors.moneyOut] : [colors.moneyIn, colors.moneyOut, ...colors.series];
+  const color = (j: number) => palette[j % palette.length]!;
   const tooltip = (
     <Tooltip
       cursor={{ fill: colors.grid, opacity: 0.5 }}

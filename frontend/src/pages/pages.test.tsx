@@ -33,7 +33,7 @@ describe("Home", () => {
     const user = userEvent.setup();
     renderApp(<Home />);
     await user.click(await screen.findByRole("button", { name: "Show table" }));
-    const table = screen.getByRole("table");
+    const table = screen.getByRole("table", { name: "Money in, spent and left over per month" });
     expect(within(table).getAllByRole("row")).toHaveLength(fixtures.overview.recent_months.length + 1);
     expect(within(table).getByText("June 2025 (partial)")).toBeInTheDocument();
   });
@@ -430,7 +430,7 @@ describe("Ask", () => {
     });
     const user = userEvent.setup();
     renderApp(<Ask />, "/ask");
-    await user.click(await screen.findByRole("button", { name: "Am I spending more than I earn?" }));
+    await user.click(await screen.findByRole("button", { name: "How am I doing this month?" }));
     await waitFor(() => expect(calls(api)).toContain("POST /api/v1/analyst/ask/stream"));
   });
 
