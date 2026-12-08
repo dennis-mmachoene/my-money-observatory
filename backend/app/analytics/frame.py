@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.analytics.categories import CATEGORIES, group_of
-from app.models import Transaction
+from app.models import ImportRecord, Transaction
 
 COLUMNS = [
     "id",
@@ -38,8 +38,18 @@ def load_frame(session: Session, user_id: str, start: date | None = None, end: d
     if end:
         stmt = stmt.where(Transaction.posting_date <= end)
     rows = session.execute(stmt.order_by(Transaction.posting_date)).all()
-    df = pd.DataFrame(rows, columns=COLUMNS)
-    return prepare(df)
+    df = prepare(pd.DataFrame(rows, columns=COLUMNS))
+    # Which days your statements cover, per account: used to tell complete months from partial ones.
+    periods = session.execute(
+        select(ImportRecord.account_id, ImportRecord.period_start, ImportRecord.period_end).where(
+            ImportRecord.user_id == user_id,
+            ImportRecord.status == "completed",
+            ImportRecord.period_start.is_not(None),
+            ImportRecord.period_end.is_not(None),
+        )
+    ).all()
+    df.attrs["coverage"] = [(a, s, e) for a, s, e in periods]
+    return df
 
 
 def prepare(df: pd.DataFrame) -> pd.DataFrame:

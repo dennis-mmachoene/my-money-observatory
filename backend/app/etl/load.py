@@ -16,8 +16,9 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -108,6 +109,29 @@ def _enrich(existing: Transaction, new: CleanTransaction, source: SourceType) ->
     return True
 
 
+# Capitec names downloads like "account_statement_1-Nov-2026_to_7-Dec-2026.csv".
+_FILE_PERIOD = re.compile(r"(\d{1,2}-[A-Za-z]{3}-\d{4})_to_(\d{1,2}-[A-Za-z]{3}-\d{4})")
+
+
+def period_from_filename(filename: str, start: date | None, end: date | None) -> tuple[date | None, date | None]:
+    """The statement period, widened to the dates in a Capitec file name when they fit.
+
+    A CSV has no period of its own, so it starts at its first transaction and ends at its last. The
+    file name gives the real period. It is only used when it contains every transaction (so a renamed
+    file cannot shrink or move the period) and spans at most about a year.
+    """
+    m = _FILE_PERIOD.search(filename or "")
+    if not m or start is None or end is None:
+        return start, end
+    try:
+        named_start, named_end = (datetime.strptime(x, "%d-%b-%Y").date() for x in m.groups())
+    except ValueError:
+        return start, end
+    if named_start <= start and named_end >= end and (named_end - named_start).days <= 400:
+        return named_start, named_end
+    return start, end
+
+
 def load_statement(
     session: Session,
     *,
@@ -132,6 +156,7 @@ def load_statement(
         all_warnings.insert(0, "This exact file was imported before. Nothing new will be added from it.")
 
     account = _get_or_create_account(session, user_id, meta)
+    period_start, period_end = period_from_filename(filename, meta.period_start, meta.period_end)
     record = ImportRecord(
         user_id=user_id,
         account_id=account.id,
@@ -139,8 +164,8 @@ def load_statement(
         file_sha256=sha,
         source_type=meta.source_type.value,
         bank=meta.bank,
-        period_start=meta.period_start,
-        period_end=meta.period_end,
+        period_start=period_start,
+        period_end=period_end,
         rows_extracted=len(clean),
         rows_skipped=extract.skipped_rows,
     )
@@ -221,8 +246,8 @@ def load_statement(
         import_id=record.id,
         filename=filename,
         source_type=meta.source_type.value,
-        period_start=meta.period_start.isoformat() if meta.period_start else None,
-        period_end=meta.period_end.isoformat() if meta.period_end else None,
+        period_start=period_start.isoformat() if period_start else None,
+        period_end=period_end.isoformat() if period_end else None,
         rows_extracted=len(clean),
         rows_inserted=len(inserted),
         rows_duplicate=duplicates,

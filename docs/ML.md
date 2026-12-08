@@ -24,7 +24,7 @@ Every model follows the same rules:
 | Isolation Forest | Machine learning | 200 payments out |
 | Robust z-score | Statistics | 8 payments in a category |
 | Recurring payments | Statistics | 3 payments to the same place |
-| Forecast | Time series | 12 complete months (seasonal model: 36) |
+| Forecast | Time series | 12 complete months in a row (seasonal model: 36) |
 | Month types (K-Means) | Machine learning | 12 complete months |
 | Trends | Statistics | 6 complete months |
 
@@ -104,7 +104,8 @@ after keeps the new amount, which separates a new price from a one-off.
 
 ## Forecasts (`forecast.py`)
 
-Monthly income and spending, from up to the last 36 complete months. Candidates:
+Monthly income and spending, from up to the last 36 complete months in a row (a missing month starts
+the count again, because the models assume each month follows the last). Candidates:
 
 - last month repeated
 - average of the last six months

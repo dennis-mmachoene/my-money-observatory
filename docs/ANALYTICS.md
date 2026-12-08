@@ -22,6 +22,11 @@ The **estimated surplus** is income minus spending. It is labelled an estimate b
 left over, not money you deliberately saved. What you actually moved or invested is shown separately.
 
 Months not fully covered by your statements are marked **partial** and left out of averages.
+Coverage comes from each statement's period (for a Capitec CSV, the dates in its file name when they
+contain every transaction), per account. A month is complete only when every account in use that month
+is covered for all of it, so a gap between two statements, or a savings account with a shorter history,
+makes the month partial. Gaps of up to 3 days between statements are forgiven, because a CSV with no
+dates in its name starts at its first transaction. The newest month gets no such allowance.
 
 Checked on the real history: the identity holds in every month, and the sum over all months equals
 the latest closing balance to the cent.
