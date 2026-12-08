@@ -142,7 +142,7 @@ def test_biggest_payments_and_balance(ctx):
 def test_end_of_day_balance_follows_the_chain_not_the_row_order():
     import pandas as pd
 
-    from app.ai.tools import _last_balance
+    from app.analytics.balances import last_balance as _last_balance
 
     # Three payments on one day, listed out of order. The day ends at R700.
     day = pd.DataFrame(

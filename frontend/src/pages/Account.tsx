@@ -1,6 +1,7 @@
 import { BookCheck, Download, LogOut, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { Button, Card, ErrorNote, PageHeader, Query, QuestionCard } from "../components/ui";
+import { ThemeSwitch } from "../components/ThemeSwitch";
 import { download } from "../lib/api";
 import { useAuth } from "../lib/useAuth";
 import { dateTimeLabel } from "../lib/dates";
@@ -69,6 +70,13 @@ export default function Account() {
         <RulesCard />
         <ExportCard />
         <AuditCard />
+        <Card>
+          <h2 className="text-lg font-semibold">Look</h2>
+          <p className="mt-1 text-muted">Follow your device, or always use light or dark. Saved in this browser.</p>
+          <div className="mt-3 max-w-sm">
+            <ThemeSwitch />
+          </div>
+        </Card>
         <DeleteCard />
         {auth.mode === "supabase" && (
           <Button variant="quiet" onClick={() => void auth.signOut()}>
@@ -98,7 +106,7 @@ function RulesCard() {
             <ul className="divide-y divide-line">
               {r.rules.map((rule) => (
                 <li key={rule.id} className="flex items-start gap-3 py-2.5">
-                  <BookCheck aria-hidden className="mt-0.5 shrink-0 text-brand" size={18} />
+                  <BookCheck aria-hidden className="mt-0.5 shrink-0 text-brand-ink" size={18} />
                   <span className="min-w-0 flex-1">
                     {rule.description}
                     <span className="block text-sm text-muted">

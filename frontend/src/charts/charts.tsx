@@ -11,6 +11,8 @@ import {
   ComposedChart,
   Line,
   LineChart,
+  Pie,
+  PieChart,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -224,5 +226,85 @@ export function ChangeBars({
         </Bar>
       </BarChart>
     </ResponsiveContainer>
+  );
+}
+
+/** Money in above the line, money out below it, month by month. Partial months carry a star. */
+export function CashflowChart({ months, colors }: { months: MonthSummary[]; colors: ChartColors }) {
+  const data = months.map((m) => ({
+    label: monthLabel(m.month, true) + (m.partial ? "*" : ""),
+    month: m.month,
+    partial: m.partial,
+    in: m.income,
+    out: -m.spending,
+    left: m.estimated_surplus,
+  }));
+  return (
+    <ResponsiveContainer width="100%" height={260}>
+      <BarChart data={data} stackOffset="sign" barCategoryGap="28%" margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+        <CartesianGrid vertical={false} />
+        <XAxis dataKey="label" {...axisProps} interval="preserveStartEnd" minTickGap={6} />
+        <YAxis {...axisProps} tickFormatter={(v: number) => compactRands(Math.abs(v)) } width={52} />
+        <ReferenceLine y={0} stroke={colors.axis} />
+        <Tooltip
+          cursor={{ fill: colors.grid, opacity: 0.5 }}
+          content={({ active, payload }) => {
+            const r = payload?.[0]?.payload as (typeof data)[number] | undefined;
+            if (!active || !r) return null;
+            return (
+              <TooltipBox
+                title={monthLabel(r.month) + (r.partial ? " (partial)" : "")}
+                rows={[
+                  { label: "Money in", value: wholeRands(r.in), color: colors.moneyIn },
+                  { label: "Spent", value: wholeRands(-r.out), color: colors.moneyOut },
+                  { label: "Left over", value: wholeRands(r.left) },
+                ]}
+              />
+            );
+          }}
+        />
+        <Bar dataKey="in" stackId="flow" name="Money in" fill={colors.moneyIn} radius={[4, 4, 0, 0]} maxBarSize={30} />
+        <Bar dataKey="out" stackId="flow" name="Spent" fill={colors.moneyOut} radius={[4, 4, 0, 0]} maxBarSize={30} />
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+export interface Slice {
+  label: string;
+  value: number;
+  color: string;
+}
+
+/** A ring of shares with the total in the middle. Always shown next to a list of the same figures. */
+export function ShareRing({ slices, total, colors }: { slices: Slice[]; total: number; colors: ChartColors }) {
+  return (
+    <div className="relative mx-auto aspect-square w-full max-w-52">
+      <ResponsiveContainer width="100%" height="100%">
+        <PieChart>
+          <Pie
+            data={slices}
+            dataKey="value"
+            nameKey="label"
+            innerRadius="68%"
+            outerRadius="100%"
+            paddingAngle={2}
+            stroke={colors.surface}
+            strokeWidth={2}
+            isAnimationActive={false}
+          >
+            {slices.map((s) => (
+              <Cell key={s.label} fill={s.color} />
+            ))}
+          </Pie>
+        </PieChart>
+      </ResponsiveContainer>
+      <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
+        <div>
+          <p className="text-xs text-muted">Spent a month</p>
+          <p className="tabular font-display text-xl font-bold">{wholeRands(total)}</p>
+        </div>
+      </div>
+    </div>
   );
 }

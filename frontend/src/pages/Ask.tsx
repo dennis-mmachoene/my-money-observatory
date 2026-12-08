@@ -1,13 +1,28 @@
 /**
- * Ask about your money in plain words. Claude answers from your own data through read-only tools,
- * never sees people's names, and every rand amount in an answer is checked against what the tools found.
+ * Ask about your money in plain words, laid out like a chat app: one centred column of messages,
+ * a composer fixed at the bottom, past conversations and goals at the side (folded away on phones).
+ * Claude answers from your own data through read-only tools, never sees people's names, and every
+ * rand amount in an answer is checked against what the tools found.
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, ChevronDown, Flag, Loader2, MessageSquarePlus, SendHorizontal, Trash2 } from "lucide-react";
-import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowUp,
+  CheckCircle2,
+  ChevronDown,
+  Flag,
+  History as HistoryIcon,
+  Loader2,
+  MessageSquarePlus,
+  ShieldCheck,
+  Telescope,
+  Trash2,
+} from "lucide-react";
+import { type FormEvent, type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { AnswerChart } from "../charts/AnswerChart";
-import { Button, Card, Disclaimer, ErrorNote, Loading, PageHeader, Query } from "../components/ui";
+import { RichText } from "../components/RichText";
+import { Card, ErrorNote, Loading, Query } from "../components/ui";
 import { ApiError, get, streamPost } from "../lib/api";
 import { dateTimeLabel } from "../lib/dates";
 import {
@@ -23,10 +38,10 @@ import type { AnalystMessage, AnalystStatus, AskResult, ConversationDetail } fro
 const MAX_LENGTH = 1000;
 
 const SUGGESTIONS = [
+  "How am I doing this month?",
   "Where did most of my money go last month?",
-  "How has my takeaway spending changed this year?",
   "Which payments repeat every month, and what do they cost?",
-  "Am I spending more than I earn?",
+  "How has my takeaway spending changed this year?",
 ];
 
 const TOOL_NAMES: Record<string, string> = {
@@ -54,28 +69,25 @@ const TOOL_NAMES: Record<string, string> = {
 export default function Ask() {
   const status = useAnalystStatus();
   return (
-    <>
-      <PageHeader
-        title="Ask about your money"
-        intro="Ask in plain words. Answers come from your own statements. Claude never sees people's names: it only sees them as Person 1, Person 2 and so on."
-      />
-      <Query q={status} loading="Checking the analyst">
-        {(s) => (s.configured ? <Analyst status={s} /> : <SwitchedOff />)}
-      </Query>
-    </>
+    <Query q={status} loading="Checking the analyst">
+      {(s) => (s.configured ? <Analyst status={s} /> : <SwitchedOff />)}
+    </Query>
   );
 }
 
 function SwitchedOff() {
   return (
-    <Card>
-      <h2 className="text-lg font-semibold">The analyst is switched off</h2>
-      <p className="mt-1 max-w-prose text-muted">
-        It needs an Anthropic API key on the server. Add <code className="rounded bg-brand-soft px-1">MMO_ANTHROPIC_API_KEY</code> to{" "}
-        <code className="rounded bg-brand-soft px-1">backend/.env</code> and restart the API. The key stays on the server and is never
-        sent to your browser.
-      </p>
-    </Card>
+    <>
+      <h1 className="text-2xl font-bold sm:text-3xl">Ask about your money</h1>
+      <Card className="mt-4">
+        <h2 className="text-lg font-semibold">The analyst is switched off</h2>
+        <p className="mt-1 max-w-prose text-muted">
+          It needs an Anthropic API key on the server. Add <code className="rounded bg-brand-soft px-1">MMO_ANTHROPIC_API_KEY</code> to{" "}
+          <code className="rounded bg-brand-soft px-1">backend/.env</code> and restart the API. The key stays on the server and is never
+          sent to your browser.
+        </p>
+      </Card>
+    </>
   );
 }
 
@@ -143,81 +155,90 @@ function Analyst({ status }: { status: AnalystStatus }) {
   const messages = conversationId ? (conversation.data?.messages ?? []) : [];
   const empty = !conversationId && !live;
 
+  // Keep the newest message in view as it arrives, like any chat app.
+  const end = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    end.current?.scrollIntoView?.({ block: "end" });
+  }, [messages.length, live?.text, live?.status]);
+
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_16rem]">
-      <div className="min-w-0 space-y-4">
-        {conversationId && conversation.isLoading && <Loading label="Opening the conversation" />}
-        {conversationId && conversation.error && <ErrorNote error={conversation.error} onRetry={() => conversation.refetch()} />}
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
+      <div className="flex min-h-[calc(100dvh-13rem)] min-w-0 flex-col lg:min-h-[calc(100dvh-7rem)]">
+        <h1 className="sr-only">Ask about your money</h1>
+        <div className="mx-auto w-full max-w-3xl flex-1">
+          {conversationId && conversation.isLoading && <Loading label="Opening the conversation" />}
+          {conversationId && conversation.error && <ErrorNote error={conversation.error} onRetry={() => conversation.refetch()} />}
 
-        {empty && <Suggestions onPick={send} disabled={busy} />}
+          {empty && <Welcome onPick={send} disabled={busy} />}
 
-        <ol aria-label="Conversation" className="space-y-4">
-          {messages.map((m) => (
-            <li key={m.id}>{m.role === "user" ? <Question text={m.text} /> : <Answer m={m} />}</li>
-          ))}
-          {live && (
-            <>
-              <li>
-                <Question text={live.question} />
-              </li>
-              <li>
-                <LiveAnswer live={live} />
-              </li>
-            </>
-          )}
-        </ol>
-        {Boolean(error) && <ErrorNote error={error} />}
+          <ol aria-label="Conversation" className="space-y-8 pb-6">
+            {messages.map((m) => (
+              <li key={m.id}>{m.role === "user" ? <Question text={m.text} /> : <Answer m={m} />}</li>
+            ))}
+            {live && (
+              <>
+                <li>
+                  <Question text={live.question} />
+                </li>
+                <li>
+                  <LiveAnswer live={live} />
+                </li>
+              </>
+            )}
+          </ol>
+          {Boolean(error) && <ErrorNote error={error} />}
+          <div ref={end} />
+        </div>
 
-        <Composer onSend={send} disabled={busy} />
-        {status.daily_allowance_used_pct >= 50 && (
-          <p className="text-sm text-muted">You have used {status.daily_allowance_used_pct}% of today's question allowance.</p>
-        )}
-        <Disclaimer text={status.disclaimer} />
+        <div className="sticky bottom-20 z-10 mx-auto w-full max-w-3xl bg-gradient-to-t from-page from-70% to-transparent pt-4 lg:bottom-0 lg:pb-2">
+          <Composer onSend={send} disabled={busy} />
+          <p className="mt-2 text-center text-xs text-muted">
+            {status.daily_allowance_used_pct >= 50 && `${status.daily_allowance_used_pct}% of today's allowance used. `}
+            {status.disclaimer}
+          </p>
+        </div>
       </div>
       <History current={conversationId} onOpen={open} />
     </div>
   );
 }
 
-function LiveAnswer({ live }: { live: Live }) {
+/** The empty state: a short greeting, what stays private, and a few questions to start with. */
+function Welcome({ onPick, disabled }: { onPick: (q: string) => void; disabled: boolean }) {
   return (
-    <Card>
-      <h2 className="sr-only">Answer, still being written</h2>
-      {live.text ? (
-        <div className="max-w-prose space-y-3">
-          <RichText text={live.text} />
-        </div>
-      ) : (
-        <p role="status" className="flex items-center gap-2 text-muted">
-          <Loader2 aria-hidden size={18} className="animate-spin motion-reduce:animate-none" />
-          {live.status ?? "Looking at your data"}
-        </p>
-      )}
-    </Card>
-  );
-}
-
-function Suggestions({ onPick, disabled }: { onPick: (q: string) => void; disabled: boolean }) {
-  return (
-    <Card tone="brand">
-      <h2 className="text-lg font-semibold">Try one of these</h2>
-      <ul className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+    <div className="flex flex-col items-center py-10 text-center sm:py-16">
+      <span className="grid size-14 place-items-center rounded-2xl bg-forest text-brand">
+        <Telescope aria-hidden size={28} />
+      </span>
+      <h2 className="mt-5 text-2xl font-bold sm:text-3xl">What would you like to know?</h2>
+      <p className="mt-2 max-w-md text-muted">
+        Ask about your money in plain words. Answers come from your own statements, and every amount is checked.
+      </p>
+      <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-sm text-brand-ink">
+        <ShieldCheck aria-hidden size={16} /> Claude never sees people's names
+      </p>
+      <ul className="mt-8 grid w-full gap-3 text-left sm:grid-cols-2">
         {SUGGESTIONS.map((s) => (
           <li key={s}>
-            <Button variant="quiet" className="w-full text-left sm:w-auto" disabled={disabled} onClick={() => onPick(s)}>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => onPick(s)}
+              className="h-full min-h-14 w-full rounded-2xl border border-line bg-card px-4 py-3 text-left font-medium hover:border-brand-ink hover:bg-brand-soft disabled:opacity-60"
+            >
               {s}
-            </Button>
+            </button>
           </li>
         ))}
       </ul>
-    </Card>
+    </div>
   );
 }
 
 function Question({ text }: { text: string }) {
   return (
     <div className="flex justify-end">
-      <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-brand px-4 py-2.5 text-on-brand">
+      <p className="max-w-[85%] whitespace-pre-wrap rounded-3xl rounded-br-lg bg-brand-soft px-4 py-2.5 text-ink">
         <span className="sr-only">You asked: </span>
         {text}
       </p>
@@ -225,13 +246,44 @@ function Question({ text }: { text: string }) {
   );
 }
 
+/** The analyst's side of the chat: an avatar, then the answer as plain text on the page, no box. */
+function AnalystTurn({ children, busy = false }: { children: React.ReactNode; busy?: boolean }) {
+  return (
+    <article className="flex gap-3" aria-busy={busy || undefined}>
+      <span aria-hidden className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl bg-forest text-brand">
+        <Telescope size={16} />
+      </span>
+      <div className="min-w-0 flex-1">{children}</div>
+    </article>
+  );
+}
+
+function LiveAnswer({ live }: { live: Live }) {
+  return (
+    <AnalystTurn busy>
+      <h2 className="sr-only">Answer, still being written</h2>
+      {live.text ? (
+        <div className="max-w-prose">
+          <RichText text={live.text} />
+          <span aria-hidden className="ml-0.5 inline-block h-4 w-2 animate-pulse rounded-sm bg-brand-ink align-middle motion-reduce:animate-none" />
+        </div>
+      ) : (
+        <p role="status" className="flex items-center gap-2 pt-1 text-muted">
+          <Loader2 aria-hidden size={18} className="animate-spin motion-reduce:animate-none" />
+          {live.status ?? "Looking at your data"}
+        </p>
+      )}
+    </AnalystTurn>
+  );
+}
+
 function Answer({ m }: { m: AnalystMessage }) {
   const hasAmounts = /R\s?\d/.test(m.text);
   const tools = m.tools_used.map((t) => TOOL_NAMES[t] ?? t);
   return (
-    <Card>
+    <AnalystTurn>
       <h2 className="sr-only">Answer</h2>
-      <div className="max-w-prose space-y-3">
+      <div className="max-w-prose">
         <RichText text={m.text} />
       </div>
       {m.charts.map((c, i) => (
@@ -246,9 +298,9 @@ function Answer({ m }: { m: AnalystMessage }) {
           </span>
         </p>
       )}
-      <div className="mt-4 space-y-2 border-t border-line pt-3 text-sm">
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         {m.unchecked.length > 0 ? (
-          <p className="flex gap-2 rounded-xl bg-watch-soft p-3 text-watch">
+          <p className="flex w-full gap-2 rounded-xl bg-watch-soft p-3 text-watch">
             <AlertTriangle aria-hidden className="mt-0.5 shrink-0" size={18} />
             <span>
               Not checked: {m.unchecked.join(", ")}. {m.unchecked.length === 1 ? "This amount" : "These amounts"} did not come from your
@@ -257,57 +309,18 @@ function Answer({ m }: { m: AnalystMessage }) {
           </p>
         ) : (
           hasAmounts && (
-            <p className="flex items-center gap-2 text-good">
-              <CheckCircle2 aria-hidden size={18} /> Every amount was checked against your data.
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-good-soft px-2.5 py-1 font-semibold text-good">
+              <CheckCircle2 aria-hidden size={16} /> Every amount was checked against your data.
             </p>
           )
         )}
         {tools.length > 0 && <p className="text-muted">Looked at: {tools.join(", ")}.</p>}
       </div>
-    </Card>
+    </AnalystTurn>
   );
 }
 
-/** Paragraphs, simple lists and **bold**, rendered as text: nothing from the answer becomes HTML. */
-function RichText({ text }: { text: string }) {
-  const blocks = text.split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean);
-  return (
-    <>
-      {blocks.map((block, i) => {
-        const lines = block.split("\n").map((l) => l.trim());
-        if (lines.every((l) => /^([-*•]|\d+[.)])\s+/.test(l))) {
-          const ordered = /^\d/.test(lines[0]!);
-          const items = lines.map((l, j) => <li key={j}>{bold(l.replace(/^([-*•]|\d+[.)])\s+/, ""))}</li>);
-          return ordered ? (
-            <ol key={i} className="list-decimal space-y-1 pl-5">
-              {items}
-            </ol>
-          ) : (
-            <ul key={i} className="list-disc space-y-1 pl-5">
-              {items}
-            </ul>
-          );
-        }
-        return (
-          <p key={i} className="whitespace-pre-wrap">
-            {bold(block)}
-          </p>
-        );
-      })}
-    </>
-  );
-}
-
-/** Keep "R12 000.00" on one line. */
-const keepAmountsTogether = (text: string) => text.replace(/R\s?\d{1,3}(?: \d{3})+(?:\.\d{2})?/g, (m) => m.replace(/ /g, "\u00a0"));
-
-function bold(raw: string): ReactNode[] {
-  const text = keepAmountsTogether(raw);
-  return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
-    part.startsWith("**") && part.endsWith("**") ? <strong key={i}>{part.slice(2, -2)}</strong> : part,
-  );
-}
-
+/** A rounded box that grows with the text, with the send button inside it. */
 function Composer({ onSend, disabled }: { onSend: (q: string) => void; disabled: boolean }) {
   const [text, setText] = useState("");
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -321,6 +334,14 @@ function Composer({ onSend, disabled }: { onSend: (q: string) => void; disabled:
     wasBusy.current = disabled;
   }, [disabled]);
 
+  // Grow with the text, up to about eight lines.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 220)}px`;
+  }, [text]);
+
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
     if (!question || disabled) return;
@@ -333,111 +354,109 @@ function Composer({ onSend, disabled }: { onSend: (q: string) => void; disabled:
   };
 
   return (
-    <form onSubmit={submit} className="rounded-2xl border border-line bg-card p-3">
-      <label htmlFor="question" className="text-sm font-semibold">
+    <form
+      onSubmit={submit}
+      className="flex items-end gap-2 rounded-3xl border border-line bg-card p-2 pl-4 shadow-[0_8px_30px_-12px_rgb(15_36_29/0.25)] focus-within:border-brand-ink"
+    >
+      <label htmlFor="question" className="sr-only">
         Your question
       </label>
       <textarea
         id="question"
         ref={ref}
-        rows={2}
+        rows={1}
         maxLength={MAX_LENGTH}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={onKey}
-        placeholder="For example: what did I spend on transport in March?"
-        className="mt-1 w-full resize-y rounded-xl border border-line bg-page p-3"
+        placeholder="Ask about your money"
+        aria-describedby="question-hint"
+        className="max-h-56 min-h-11 flex-1 resize-none bg-transparent py-2.5 outline-none placeholder:text-muted focus-visible:outline-none"
       />
-      <div className="mt-2 flex items-center justify-between gap-3">
-        <span className="text-sm text-muted">Enter sends. Shift and Enter starts a new line.</span>
-        <Button type="submit" disabled={disabled || !question}>
-          <SendHorizontal aria-hidden size={18} /> Ask
-        </Button>
-      </div>
+      <span id="question-hint" className="sr-only">
+        Enter sends. Shift and Enter starts a new line.
+      </span>
+      <button
+        type="submit"
+        aria-label="Ask"
+        disabled={disabled || !question}
+        className="grid size-11 shrink-0 place-items-center rounded-full bg-brand text-on-brand disabled:bg-line disabled:text-muted"
+      >
+        {disabled ? <Loader2 aria-hidden size={20} className="animate-spin motion-reduce:animate-none" /> : <ArrowUp aria-hidden size={20} />}
+      </button>
     </form>
   );
 }
 
 const WIDE = "(min-width: 1024px)";
 
-/** Past conversations: a side column on wide screens, a folded list above the chat on phones. */
+/** Past conversations and goals: a side column on wide screens, a folded panel above the chat on phones. */
 function History({ current, onOpen }: { current: string | null; onOpen: (id: string | null) => void }) {
   const list = useConversations();
   const remove = useDeleteConversation();
   const [open, setOpen] = useState(() => Boolean(window.matchMedia?.(WIDE).matches));
   const count = list.data?.conversations.length ?? 0;
   return (
-    <aside aria-label="Past conversations" className="order-first space-y-3 lg:order-none">
-      <Button variant="quiet" className="w-full" onClick={() => onOpen(null)}>
+    <aside aria-label="Past conversations" className="order-first space-y-3 lg:sticky lg:top-8 lg:order-none lg:self-start">
+      <button
+        type="button"
+        onClick={() => onOpen(null)}
+        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest px-4 font-semibold text-on-forest"
+      >
         <MessageSquarePlus aria-hidden size={18} /> New conversation
-      </Button>
-      <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="group rounded-2xl">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-xl px-3 font-semibold hover:bg-brand-soft">
-          Past conversations{count ? ` (${count})` : ""}
+      </button>
+      <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="group rounded-2xl border border-line bg-card">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-2xl px-3 font-semibold">
+          <span className="inline-flex items-center gap-2">
+            <HistoryIcon aria-hidden size={16} />
+            Past conversations{count ? ` (${count})` : ""}
+          </span>
           <ChevronDown aria-hidden size={18} className="transition-transform group-open:rotate-180" />
         </summary>
-        <div className="mt-2">
-          <HistoryList current={current} onOpen={onOpen} list={list} remove={remove} />
+        <div className="border-t border-line p-1">
+          <Query q={list} loading="Loading conversations">
+            {(d) =>
+              d.conversations.length === 0 ? (
+                <p className="p-3 text-sm text-muted">Your conversations will be listed here.</p>
+              ) : (
+                <ul className="max-h-[50dvh] overflow-y-auto">
+                  {d.conversations.map((c) => (
+                    <li key={c.id} className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onOpen(c.id)}
+                        aria-current={c.id === current ? "true" : undefined}
+                        className={`min-h-11 flex-1 rounded-xl px-3 py-2 text-left text-sm ${c.id === current ? "bg-brand-soft font-semibold text-brand-ink" : "hover:bg-page"}`}
+                      >
+                        <span className="line-clamp-2">{c.title || "Untitled"}</span>
+                        <span className="block text-xs font-normal text-muted">{dateTimeLabel(c.updated_at)}</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete conversation: ${c.title || "Untitled"}`}
+                        disabled={remove.isPending}
+                        onClick={() =>
+                          remove.mutate(c.id, {
+                            onSuccess: () => {
+                              if (c.id === current) onOpen(null);
+                            },
+                          })
+                        }
+                        className="grid size-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-concern-soft hover:text-concern"
+                      >
+                        <Trash2 aria-hidden size={16} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )
+            }
+          </Query>
+          {remove.error && <ErrorNote error={remove.error} />}
         </div>
       </details>
       <Goals />
     </aside>
-  );
-}
-
-function HistoryList({
-  current,
-  onOpen,
-  list,
-  remove,
-}: {
-  current: string | null;
-  onOpen: (id: string | null) => void;
-  list: ReturnType<typeof useConversations>;
-  remove: ReturnType<typeof useDeleteConversation>;
-}) {
-  return (
-    <>
-      <Query q={list} loading="Loading conversations">
-        {(d) =>
-          d.conversations.length === 0 ? (
-            <p className="px-3 text-sm text-muted">Your conversations will be listed here.</p>
-          ) : (
-            <ul className="divide-y divide-line rounded-2xl border border-line bg-card">
-              {d.conversations.map((c) => (
-                <li key={c.id} className="flex items-center gap-1 p-1">
-                  <button
-                    type="button"
-                    onClick={() => onOpen(c.id)}
-                    aria-current={c.id === current ? "true" : undefined}
-                    className={`min-h-11 flex-1 rounded-xl px-3 py-2 text-left ${c.id === current ? "bg-brand-soft font-semibold text-brand-ink" : "hover:bg-brand-soft"}`}
-                  >
-                    <span className="line-clamp-2">{c.title || "Untitled"}</span>
-                    <span className="block text-xs text-muted">{dateTimeLabel(c.updated_at)}</span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Delete conversation: ${c.title || "Untitled"}`}
-                    disabled={remove.isPending}
-                    onClick={() =>
-                      remove.mutate(c.id, {
-                        onSuccess: () => {
-                          if (c.id === current) onOpen(null);
-                        },
-                      })
-                    }
-                    className="grid size-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-concern-soft hover:text-concern"
-                  >
-                    <Trash2 aria-hidden size={18} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )
-        }
-      </Query>
-      {remove.error && <ErrorNote error={remove.error} />}
-    </>
   );
 }
 
@@ -464,7 +483,7 @@ function Goals() {
               onClick={() => remove.mutate(g.id)}
               className="grid size-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-concern-soft hover:text-concern"
             >
-              <Trash2 aria-hidden size={18} />
+              <Trash2 aria-hidden size={16} />
             </button>
           </li>
         ))}

@@ -42,7 +42,7 @@ function SpendingCards({ s }: { s: SpendingT }) {
             ? `${biggest.label} took the biggest share: ${Math.round(biggest.share_pct ?? 0)}% of the ${wholeRands(s.average_monthly)} you spent in an average month.`
             : s.explanation
         }
-        chart={<HorizontalBars rows={groups.map((g) => ({ label: g.label, value: Math.round(g.total / months) }))} color={colors.series[0]!} />}
+        chart={<HorizontalBars rows={groups.map((g) => ({ label: g.label, value: Math.round(g.total / months) }))} color={colors.moneyOut} />}
         table={{
           caption: "Average monthly spending by kind",
           columns: ["Kind", "A month", "Share"],
@@ -53,7 +53,7 @@ function SpendingCards({ s }: { s: SpendingT }) {
       <ChartCard
         question="Which categories cost the most?"
         answer={`Your top ${top.length} categories, as a monthly average. About ${wholeRands(s.daily_average)} a day overall.`}
-        chart={<HorizontalBars rows={top.map((c) => ({ label: c.label, value: c.monthly_average }))} color={colors.series[0]!} />}
+        chart={<HorizontalBars rows={top.map((c) => ({ label: c.label, value: c.monthly_average }))} color={colors.moneyOut} />}
         table={{
           caption: "Top categories by monthly average",
           columns: ["Category", "A month", "Share"],
@@ -123,7 +123,7 @@ function IncomeCards({ i }: { i: Income }) {
       <ChartCard
         question="Where does your money come from?"
         answer={i.explanation}
-        chart={<HorizontalBars rows={i.by_source.map((s) => ({ label: s.label, value: Math.round(s.total / i.months.length) }))} color={colors.series[0]!} />}
+        chart={<HorizontalBars rows={i.by_source.map((s) => ({ label: s.label, value: Math.round(s.total / i.months.length) }))} color={colors.moneyIn} />}
         table={{
           caption: "Average monthly income by source",
           columns: ["Source", "A month", "Share"],

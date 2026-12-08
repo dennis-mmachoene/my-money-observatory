@@ -499,3 +499,7 @@ export interface AskResult {
   message: AnalystMessage;
   disclaimer: string;
 }
+
+export interface Balances extends Disclaimed {
+  accounts: { account: string; balance: number; as_of: string; month_end: { month: string; balance: number }[] }[];
+}

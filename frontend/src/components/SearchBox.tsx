@@ -24,7 +24,7 @@ export function SearchBox({ initial = "", autoFocus = false }: { initial?: strin
           onChange={(e) => setText(e.target.value)}
           maxLength={MAX_QUERY}
           autoFocus={autoFocus}
-          placeholder="A shop, a person, or a question"
+          placeholder="Search, or ask a question"
           className="min-h-12 w-full rounded-xl border border-line bg-card pl-10 pr-3"
         />
       </label>

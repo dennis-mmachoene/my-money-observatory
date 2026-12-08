@@ -25,6 +25,7 @@ import pandas as pd
 
 from app.ai.privacy import Aliases
 from app.analytics import behaviour, metrics, timeline
+from app.analytics.balances import account_balances as balance_history
 from app.analytics.briefing import briefing as build_briefing
 from app.analytics.categories import CATEGORIES, GROUPS
 from app.analytics.frame import SPENDING_GROUPS, income_rows, spending_rows
@@ -467,41 +468,8 @@ def weekday_pattern(ctx: Context, args: dict) -> dict:
     return out
 
 
-def _last_balance(day: pd.DataFrame) -> int | None:
-    """The balance at the end of one day: the row whose balance no other row of that day started from."""
-    rows = day.dropna(subset=["balance_cents"])
-    if rows.empty:
-        return None
-    starts = set((rows["balance_cents"] - rows["amount_cents"]).astype("int64"))
-    ends = rows[~rows["balance_cents"].astype("int64").isin(starts)]
-    pick = ends if len(ends) == 1 else rows.sort_values(["transaction_at"], na_position="first")
-    return int(pick["balance_cents"].iloc[-1])
-
-
 def account_balances(ctx: Context, months: int = 12) -> list[dict]:
-    out = []
-    df = ctx.df.assign(account=ctx.df["account_id"].astype(object).fillna("main"))
-    for account, rows in df.groupby("account"):
-        rows = rows.sort_values("posting_date")
-        latest_day = rows["posting_date"].max()
-        latest = _last_balance(rows[rows["posting_date"] == latest_day])
-        if latest is None:
-            continue
-        month_end = []
-        for month, part in rows.groupby("month"):
-            last_day = part["posting_date"].max()
-            value = _last_balance(part[part["posting_date"] == last_day])
-            if value is not None:
-                month_end.append((month, value))
-        out.append(
-            {
-                "account": ctx.accounts.get(str(account), "Your account"),
-                "balance": latest,
-                "as_of": latest_day.date().isoformat(),
-                "month_end": month_end[-months:],
-            }
-        )
-    return out
+    return balance_history(ctx.df, ctx.accounts, months)
 
 
 def balances(ctx: Context, args: dict) -> dict:

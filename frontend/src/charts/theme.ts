@@ -5,41 +5,42 @@
  * and labels its series in words. Dark mode uses the same hues stepped for the dark surface.
  * SVG attributes cannot read CSS variables, so the active set is chosen in code.
  */
-import { useSyncExternalStore } from "react";
+import { useTheme } from "../lib/theme";
 import type { SpendingGroup } from "../lib/types";
 
 const LIGHT = {
   series: ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac"],
-  ink: "#14213d",
-  muted: "#4f5b73",
+  ink: "#0f241d",
+  muted: "#4f6159",
   grid: "#e7e7e7",
   axis: "#c2c2c2",
   surface: "#ffffff",
   band: "#257de0",
+  /** Money in (lime) and money out (forest): validated pair, and always also above/below the line. */
+  moneyIn: "#65a30d",
+  moneyOut: "#047857",
+  /** Shares of spending, largest first: one green ramp, always listed in words beside the ring. */
+  ramp: ["#163d32", "#1f6447", "#2f8a4a", "#65a30d", "#a3e635"],
+  other: "#cfd8d3",
 };
 const DARK = {
   series: ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b"],
-  ink: "#eef1f7",
-  muted: "#a7b0c2",
-  grid: "#2c3445",
+  ink: "#e8f0ec",
+  muted: "#a1b5ac",
+  grid: "#23342d",
   axis: "#474747",
-  surface: "#171c27",
+  surface: "#121d19",
   band: "#338ced",
+  moneyIn: "#6fae22",
+  moneyOut: "#00876a",
+  ramp: ["#d9f99d", "#a3e635", "#6fae22", "#00876a", "#1f6447"],
+  other: "#3a4a43",
 };
 
 export type ChartColors = typeof LIGHT;
 
-const query = "(prefers-color-scheme: dark)";
-function subscribe(cb: () => void) {
-  const mq = window.matchMedia?.(query);
-  mq?.addEventListener("change", cb);
-  return () => mq?.removeEventListener("change", cb);
-}
-const isDark = () => Boolean(window.matchMedia?.(query).matches);
-
 export function useChartColors(): ChartColors {
-  const dark = useSyncExternalStore(subscribe, isDark, () => false);
-  return dark ? DARK : LIGHT;
+  return useTheme() === "dark" ? DARK : LIGHT;
 }
 
 /** Fixed identity per spending group: the colour follows the group, never its rank. */

@@ -9,13 +9,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.analytics import behaviour, briefing, metrics, timeline
+from app.analytics import balances, behaviour, briefing, metrics, timeline
 from app.analytics.categories import CATEGORIES, GROUPS
 from app.analytics.frame import load_frame
 from app.analytics.recategorise import recategorise
 from app.api.auth import CurrentUser, get_current_user
 from app.db import get_session
-from app.models import AnomalyFeedback
+from app.models import Account, AnomalyFeedback
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 DISCLAIMER = "Educational analysis only. Not financial, investment or tax advice. Estimates are labelled as such."
@@ -173,3 +173,17 @@ def briefing_view(user: CurrentUser = Depends(get_current_user), session: Sessio
         )
     )
     return _wrap(briefing.briefing(df, metrics.monthly_summary(df), dismissed))
+
+
+@router.get("/balances")
+def balances_view(user: CurrentUser = Depends(get_current_user), session: Session = Depends(get_session)) -> dict:
+    """The balance on your newest statement, per account, with month-end balances for a trend line."""
+    df = _frame(user, session)
+    accounts = {
+        a.id: f"{a.bank.title()} account ending {a.account_mask[-4:]}"
+        for a in session.scalars(select(Account).where(Account.user_id == user.id))
+    }
+    found = balances.account_balances(df, accounts)
+    return _wrap(
+        {"accounts": [{**a, "month_end": [{"month": m, "balance": v} for m, v in a["month_end"]]} for a in found]}
+    )

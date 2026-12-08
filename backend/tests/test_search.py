@@ -54,3 +54,11 @@ def test_validation(client):
 )
 def test_questions_are_recognised(text, expected):
     assert looks_like_question(text) is expected
+
+
+def test_balances_come_from_the_statement(client):
+    r = client.get("/api/v1/analytics/balances").json()
+    (account,) = r["accounts"]
+    assert account["as_of"] == "2026-07-25" and account["account"].endswith(account["account"][-4:])
+    assert account["month_end"][-1] == {"month": "2026-07", "balance": account["balance"]}
+    assert account["balance"] == 7 * (9000_00 - 800_00 - 500_00)  # the statement's running balance

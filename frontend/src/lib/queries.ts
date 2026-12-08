@@ -4,6 +4,7 @@ import { del, get, patch, post, qs } from "./api";
 import type {
   AccountSummary,
   AnalystStatus,
+  Balances,
   Briefing,
   Goal,
   SearchResult,
@@ -92,7 +93,7 @@ export const useAudit = (offset = 0) =>
   useQuery({ queryKey: ["audit", offset], queryFn: () => get<AuditPage>(`/account/audit${qs({ limit: 50, offset })}`) });
 
 /** Everything computed from transactions: refetch after data changes. */
-const DERIVED = ["rules", "overview", "monthly", "behaviour", "category-trends", "compare", "anomalies", "recurring", "forecast", "clusters", "trends", "ml-status", "transactions", "account", "audit", "briefing", "search"];
+const DERIVED = ["rules", "overview", "monthly", "behaviour", "category-trends", "compare", "anomalies", "recurring", "forecast", "clusters", "trends", "ml-status", "transactions", "account", "audit", "briefing", "search", "balances"];
 
 function useInvalidateAll() {
   const client = useQueryClient();
@@ -254,3 +255,5 @@ export const useSearch = (q: string) =>
     queryFn: () => get<SearchResult>(`/search${qs({ q })}`),
     enabled: q.length >= 2,
   });
+
+export const useBalances = () => useQuery({ queryKey: ["balances"], queryFn: () => get<Balances>("/analytics/balances") });

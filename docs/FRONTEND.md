@@ -31,34 +31,58 @@ Copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_SUPABASE_URL
 link: no password. Set the same project URL on the API (`MMO_SUPABASE_URL`). Everything starting with
 `VITE_` is built into the page and visible to anyone, so nothing secret goes there.
 
+Signed-out visitors see the front page at `/`, and the email form at `/sign-in`. Without Supabase settings
+(local mode) there is no sign-in, so the app opens straight away; the front page can still be previewed at
+`/welcome`.
+
+**Sign-in emails.** Supabase sends a plain email by default. Branded versions are in `docs/email/`:
+`magic-link.html` (returning users) and `confirm-signup.html` (first sign-in). In the Supabase dashboard,
+open Authentication, then Email Templates, pick the matching template, and paste the file's contents.
+The subject line to use is in the comment at the top of each file. They use only `{{ .ConfirmationURL }}`
+and inline styles, with no images, so they look the same in every mail app.
+
 ## Screens
 
 | Screen | Answers |
 |---|---|
-| Home | How did your latest month go, in one sentence? Did more come in than went out each month? How healthy are your finances? What is worth a look? |
+| Front page | Signed out only. What the app does, a preview with sample data (labelled as such), how it works, exactly what happens to your data, and one way in. No invented numbers or testimonials |
+| Sign in | Email address, then a one-time link. No password |
+| Home | How did your latest month go, in one sentence? Balance, money in, money out and left over, each against last month. Money in and out per month, where it went, what's new, recent payments, health, and what is worth a look |
 | Spending | What kind of spending takes the most? Which categories? Where do you spend most often? How has each kind moved? Where does your money come from? |
 | Patterns | Habits (behaviour signals), What changed (compare two months), Unusual (anomalies, with "I know this one" and "Worth checking"), Repeating (subscriptions, bills, habits, income) |
 | Future | What might next month look like? Income and spending forecasts with tested ranges, real trends versus noise, month types, and whether each model has enough data |
 | Transactions | Search and filter; open one to change its category (then optionally do the same for every payment to that merchant), answer "is this your own account?", flag it, add a note, see which statement it came from and every change made to it |
-| Ask | Questions in plain words, answered from your own data, word by word. Shows which tools were used, whether every amount was checked, charts drawn from your data, saved goals, and past conversations (fold-out on phones, a side column on wide screens) |
+| Ask | A chat. Questions in plain words, answered from your own data, word by word. Shows which tools were used, whether every amount was checked, charts drawn from your data, saved goals, and past conversations (fold-out on phones, a side column on wide screens) |
 | Search | A shop, a person, a category or any word: totals, who and where, and the newest matches. Questions go to the analyst. Also a search box on Home |
 | Add statements | Upload CSV or PDF (several at once), with a plain summary of what was new, known or worth a look |
 | Your data | What is stored, your rules (with delete), the change history, download (JSON or CSV zip), delete everything |
 
 ## Design
 
-- **Colour:** daylight page `#f5f7fa`, navy ink `#14213d`, jacaranda purple `#6b4fd8` for the brand and
-  actions, sunshine yellow `#f2a600` as a sparing highlight. A dark theme follows the device setting. All
-  text colours meet WCAG AA (4.5:1) in both themes.
-- **Type:** Bricolage Grotesque for headings; Atkinson Hyperlegible, designed for low-vision readers, for
-  everything else. Fonts are bundled, not loaded from a third party.
-- **One bold element:** Home opens with the month as a sentence, the figures set large inside it.
+- **Colour:** deep forest green `#163d32` for the side menu, hero and highlight cards; fresh lime
+  `#a3e635` for the main action buttons and active menu item (always with dark green text on it, never
+  lime text on white). Links and focus rings use a darker green `#1f6447` so they meet contrast on white.
+  Light page `#f2f5f3`, white cards. A dark theme follows the device setting. All text colours meet WCAG
+  AA (4.5:1) in both themes.
+- **Type:** Plus Jakarta Sans, one family for everything, bundled with the app, not loaded from a third
+  party.
+- **Look:** follows the device setting until you pick Light or Dark, from the menu or on Your data. The
+  choice is saved in this browser only. The menu on wide screens folds down to icons, and that is
+  remembered too.
+- **Layout:** a clear order on every screen: the headline figure, then the main chart, then the detail.
+  Home opens with the month as a sentence, then four figure tiles.
+- **Ask** looks like a chat app: your questions in green bubbles on the right, answers on the left with
+  headings, lists and bold amounts, and a fixed message box at the bottom. Answers never render HTML.
 - **Status** always shows an icon and a word ("Concern", "Worth watching", "Going well"), never colour alone.
 
 ## Charts
 
 Every chart has a question as its title, a plain answer under it, a hover tooltip, a legend when it has
 two or more series, and a **Show table** button for the exact numbers.
+
+Money in and money out use two greens that were checked to stay apart for colour-blind readers: light
+theme `#65a30d` and `#047857`, dark theme `#6fae22` and `#00876a`. "Spent less" and "spent more" keep
+blue and orange, because a red and green pair fails those checks.
 
 The series colours and their order come from a tested palette: they pass colour-blindness and
 normal-vision separation checks in both themes. Some light-theme colours are below 3:1 contrast on white,
