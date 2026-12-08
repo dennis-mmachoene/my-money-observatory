@@ -3,6 +3,10 @@
 *.pdf
 *.xlsx
 *.xls
+*.ofx
+*.qif
+*.zip
+money-observatory-*.json
 statements/
 data/
 

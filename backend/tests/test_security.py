@@ -103,6 +103,7 @@ def _prod(**kw):
         "supabase_url": "https://abc.supabase.co",
         "database_url": "postgresql+psycopg://u:p@db.example.com:5432/postgres?sslmode=require",
         "cors_origins": ["https://money.example.com"],
+        "local_mode": False,
     }
     return Settings(**{**base, **kw})
 

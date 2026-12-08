@@ -38,3 +38,10 @@ def test_no_float_drift():
 def test_format_rands():
     assert format_rands(-123456) == "-R1 234.56"
     assert format_rands(5) == "R0.05"
+
+
+@pytest.mark.parametrize("value", ["NaN", "Infinity", "-inf", "1e5", "1E-3", "12.3.4", float("inf")])
+def test_odd_number_forms_are_refused(value):
+    """Audit F15: these must be a clear parse error, not a crash or a huge amount."""
+    with pytest.raises(MoneyParseError):
+        to_cents(value)

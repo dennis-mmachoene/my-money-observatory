@@ -1,6 +1,9 @@
 """People's names never reach the language model."""
 
-from app.ai.privacy import Aliases
+import json
+
+from app.ai.privacy import Aliases, without_descriptions
+from app.ai.tools import Context, run_tool
 from tests.analytics_helpers import frame
 
 
@@ -20,7 +23,7 @@ def _data():
             ),
             (f"{m}-06", "Immediate Payment: Thabo", -200, "payments_to_people", "instant_payment", "Thabo"),
             (f"{m}-07", "Payment Received: Lerato K", 300, "money_from_people", "incoming_payment", "Lerato K"),
-            (f"{m}-08", "External Payment: Vodacom", -399, "internet_phone", "eft_out", "Vodacom"),
+            (f"{m}-08", "Debit Order: Vodacom", -399, "internet_phone", "debit_order", "Vodacom"),
             (f"{m}-20", "Banking App Transfer to Sipho", -1000, "internal_transfer", "own_account_transfer", "Sipho"),
         ]
     return frame(rows)
@@ -39,7 +42,7 @@ def test_employer_own_account_and_businesses():
     assert a.payee("Acme Payroll") == "Your employer"
     assert a.payee("Sipho") == "Your own account"
     assert a.payee("Pick n Pay") == "Pick n Pay"
-    assert a.payee("Vodacom") == "Vodacom"  # a rule recognised a business, so it keeps its name
+    assert a.payee("Vodacom") == "Vodacom"  # a debit order is a business
 
 
 def test_hide_replaces_names_anywhere_and_keeps_amounts():
@@ -71,3 +74,59 @@ def test_unknown_alias_is_left_as_is():
 def test_empty_data():
     a = Aliases(frame([]))
     assert a.payee("Anyone") == "Anyone" and a.hide("text") == "text"
+
+
+def _tutor_data():
+    """A private tutor paid by PayShap and filed under Education, plus a landlord filed under Rent."""
+    rows = []
+    for m in ("2026-01", "2026-02", "2026-03"):
+        rows += [
+            (f"{m}-25", "Payment Received: Acme Payroll", 20000, "salary", "incoming_payment", "Acme Payroll"),
+            (f"{m}-03", "PayShap Payment: Nomsa Dlamini", -1200, "education", "payshap_out", "Nomsa Dlamini"),
+            (f"{m}-01", "External Payment: Pieter Botha", -6500, "home_maintenance", "eft_out", "Pieter Botha"),
+            (f"{m}-09", "Pick n Pay", -900, "groceries", "card_purchase", "Pick n Pay"),
+        ]
+    return frame(rows)
+
+
+def test_people_stay_hidden_whatever_their_category():
+    """Audit F1: a category set by you, a rule or the model must never reveal a person's name."""
+    df = _tutor_data()
+    ctx = Context(df=df, aliases=Aliases(df))
+    for name, args in (
+        ("find_transactions", {"payee": "Person 1"}),
+        ("find_transactions", {"category": "education"}),
+        ("spending_breakdown", {"period": "2026-01:2026-03"}),
+        ("biggest_payments", {"period": "2026-01:2026-03"}),
+        ("recurring_payments", {}),
+    ):
+        text, is_error = run_tool(ctx, name, args)
+        assert not is_error, text
+        for word in ("nomsa", "dlamini", "pieter", "botha"):
+            assert word not in text.lower(), (name, text)
+    assert ctx.aliases.payee("Pick n Pay") == "Pick n Pay"
+    assert ctx.aliases.hide("Did I pay Nomsa in March?") == f"Did I pay {ctx.aliases.payee('Nomsa Dlamini')} in March?"
+
+
+def test_payments_without_a_payee_never_send_the_description():
+    df = frame(
+        [
+            ("2026-01-04", "Card 1234 Shop 556677 Lerato Mabena Tuck", -80, "uncategorised", "card_purchase", None),
+            ("2026-01-05", "Monthly Account Admin Fee", -7, "bank_fees", "fee", None),
+        ]
+    )
+    safe = without_descriptions(df)
+    assert list(safe["merchant"]) == ["A card payment", "A bank fee"]
+    ctx = Context(df=safe, aliases=Aliases(safe))
+    text, _ = run_tool(ctx, "find_transactions", {"period": "2026-01"})
+    assert "lerato" not in text.lower() and "556677" not in text
+    assert json.loads(text)["matching_transactions"] == 2
+
+
+def test_three_letter_first_names_are_hidden_but_common_words_are_not():
+    df = frame(
+        [("2026-01-05", "Immediate Payment: Ann Zulu", -100, "payments_to_people", "instant_payment", "Ann Zulu")]
+    )
+    a = Aliases(df)
+    assert a.hide("what did ann get?") == "what did Person 1 get?"
+    assert a.hide("the van and the fee") == "the van and the fee"

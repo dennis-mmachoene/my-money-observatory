@@ -92,15 +92,31 @@ def verify_token(token: str, settings: Settings) -> dict:
     raise _unauthorised("Access token is signed in a way this server does not accept")
 
 
+LOOPBACK = {"127.0.0.1", "::1", "localhost", "testclient"}
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "testserver"}
+
+
+def _from_this_computer(request: Request) -> bool:
+    """True only when the caller and the address used are both this computer.
+
+    Checking the Host header as well stops a reverse proxy on the same machine (whose requests
+    also come from 127.0.0.1) from passing outside visitors through as local.
+    """
+    client = request.client.host if request.client else ""
+    host = (request.url.hostname or "").lower()  # from the Host header
+    return client in LOOPBACK and host in LOCAL_HOSTS
+
+
 def get_current_user(
     request: Request,
     creds: HTTPAuthorizationCredentials | None = Depends(bearer),
     settings: Settings = Depends(get_settings),
 ) -> CurrentUser:
     if not settings.auth_configured:
-        if settings.is_production:
-            log.error("authentication is not configured in production")
-            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Authentication is not configured")
+        # Fail closed: without sign-in settings, only an explicit local mode on this computer gets in.
+        if settings.is_production or not settings.local_mode or not _from_this_computer(request):
+            log.error("sign-in is not configured and local mode does not apply to this request")
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Sign-in is not set up on this server")
         user = CurrentUser(settings.dev_user_id, "dev@localhost")
     else:
         if creds is None or creds.scheme.lower() != "bearer":

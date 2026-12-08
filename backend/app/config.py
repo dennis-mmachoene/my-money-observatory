@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     max_upload_mb: int = 15
     max_pdf_pages: int = 300
     cors_origins: list[str] = ["http://localhost:5173"]
+    # Local mode: no sign-in, everything belongs to one fixed dev user. Off unless switched on here,
+    # and even then it only answers requests made on this computer (localhost), never through a host.
+    local_mode: bool = False
     dev_user_id: str = "00000000-0000-0000-0000-000000000001"
 
     # Retrain the category model by itself after uploads and corrections (see app/ml/autolearn.py).
@@ -77,6 +80,8 @@ class Settings(BaseSettings):
         problems = []
         if not self.auth_configured:
             problems.append("Set MMO_SUPABASE_URL (or the legacy MMO_SUPABASE_JWT_SECRET) so tokens can be verified.")
+        if self.local_mode:
+            problems.append("MMO_LOCAL_MODE must be off in production.")
         if self.supabase_url and not self.supabase_url.startswith("https://"):
             problems.append("MMO_SUPABASE_URL must use https.")
         if not self.database_url:

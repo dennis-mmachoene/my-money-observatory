@@ -25,10 +25,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Fail if any statement or database file is tracked
+      - name: Fail if any statement, export or database file is tracked
         run: |
-          if git ls-files | grep -Ei '\.(csv|pdf|xlsx?|db|sqlite3?)$'; then
+          if git ls-files | grep -Ei '\.(csv|pdf|xlsx?|ofx|qif|zip|db|sqlite3?)$'; then
             echo "Personal data files must never be committed."; exit 1
+          fi
+          # JSON can hold a full data export. Only the project's own config and synthetic test fixtures are allowed.
+          if git ls-files '*.json' | grep -Ev '^(frontend/package(-lock)?\.json|frontend/tsconfig[^/]*\.json|frontend/src/test/fixtures/[^/]+\.json)$'; then
+            echo "Unexpected JSON file: data exports must never be committed."; exit 1
           fi
 
   dependencies:

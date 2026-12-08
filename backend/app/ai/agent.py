@@ -29,11 +29,11 @@ from typing import Any, Protocol
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.ai.privacy import Aliases
+from app.ai.privacy import Aliases, without_descriptions
 from app.ai.tools import RAND_RE, TOOLS, Context, run_tool
 from app.analytics.frame import load_frame
 from app.config import Settings
-from app.models import Account, AnomalyFeedback, Conversation, ConversationMessage, Goal, Transaction
+from app.models import Account, AiUsage, AnomalyFeedback, Conversation, ConversationMessage, Goal, Transaction
 
 log = logging.getLogger(__name__)
 
@@ -129,11 +129,28 @@ def verify_figures(answer: str, known: set[str]) -> list[str]:
 def tokens_used_today(session: Session, user_id: str) -> int:
     start = datetime.combine(datetime.now(UTC).date(), time.min, tzinfo=UTC)
     used = session.scalar(
-        select(func.coalesce(func.sum(ConversationMessage.tokens), 0)).where(
-            ConversationMessage.user_id == user_id, ConversationMessage.created_at >= start
+        select(func.coalesce(func.sum(AiUsage.tokens), 0)).where(
+            AiUsage.user_id == user_id, AiUsage.created_at >= start
         )
     )
     return int(used or 0)
+
+
+def record_usage(session: Session, user_id: str, model: str, usage: Any) -> int:
+    """Save one call's tokens in its own transaction, so they count even if the answer later fails."""
+    tokens = _tokens(usage)
+    if tokens > 0:
+        with Session(session.get_bind()) as own, own.begin():
+            own.add(AiUsage(user_id=user_id, model=model[:60], tokens=tokens))
+    return tokens
+
+
+def _snapshot_usage(stream: Any) -> Any:
+    """Usage so far on a stream that was cut short (the closed tab case). None if nothing started."""
+    try:
+        return getattr(stream.current_message_snapshot, "usage", None)
+    except Exception:  # noqa: BLE001 - no message has started yet
+        return None
 
 
 def _tokens(usage: Any) -> int:
@@ -235,7 +252,7 @@ def precheck(session: Session, user_id: str, settings: Settings) -> None:
 
 
 def _context(session: Session, user_id: str) -> Context:
-    df = load_frame(session, user_id)
+    df = without_descriptions(load_frame(session, user_id))
     dismissed = set(
         session.scalars(
             select(AnomalyFeedback.anomaly_key).where(
@@ -243,10 +260,9 @@ def _context(session: Session, user_id: str) -> Context:
             )
         )
     )
-    accounts = {
-        a.id: f"{a.bank.title()} account ending {a.account_mask[-4:]}"
-        for a in session.scalars(select(Account).where(Account.user_id == user_id))
-    }
+    # Account numbers, even the last four digits, are not sent: accounts are numbered instead.
+    ids = session.scalars(select(Account.id).where(Account.user_id == user_id).order_by(Account.created_at)).all()
+    accounts = {a: "Your account" if len(ids) == 1 else f"Account {n}" for n, a in enumerate(ids, start=1)}
     goals = list(session.scalars(select(Goal.text).where(Goal.user_id == user_id).order_by(Goal.created_at)))
     return Context(df=df, aliases=Aliases(df), dismissed=dismissed, accounts=accounts, goals=goals)
 
@@ -282,16 +298,22 @@ def run(
     while True:
         if stream:
             restorer = Restorer(aliases)
+            resp = None
             with client.messages.stream(**request, messages=messages) as s:
-                for chunk in s.text_stream:
-                    if out := restorer.feed(chunk):
-                        yield {"type": "text", "text": out}
-                resp = s.get_final_message()
+                try:
+                    for chunk in s.text_stream:
+                        if out := restorer.feed(chunk):
+                            yield {"type": "text", "text": out}
+                    resp = s.get_final_message()
+                finally:
+                    # Runs on success, on errors and when the browser goes away mid-answer.
+                    usage = getattr(resp, "usage", None) if resp is not None else _snapshot_usage(s)
+                    tokens += record_usage(session, user_id, settings.anthropic_model, usage)
             if out := restorer.flush():
                 yield {"type": "text", "text": out}
         else:
             resp = client.messages.create(**request, messages=messages)
-        tokens += _tokens(getattr(resp, "usage", None))
+            tokens += record_usage(session, user_id, settings.anthropic_model, getattr(resp, "usage", None))
         if resp.stop_reason != "tool_use":
             final = resp
             break

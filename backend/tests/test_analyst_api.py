@@ -300,3 +300,31 @@ def test_goals_and_charts_are_saved_with_the_answer(client):
     assert client.delete(f"/api/v1/analyst/goals/{goals[0]['id']}").status_code == 200
     assert client.get("/api/v1/analyst/goals").json()["goals"] == []
     assert client.delete(f"/api/v1/analyst/goals/{goals[0]['id']}").status_code == 404
+
+
+def test_tokens_count_even_when_an_answer_breaks_off(client):
+    """Audit F6: leaving mid-answer, or an error after Claude replied, must still use up allowance."""
+    from app.ai import agent
+    from app.models import AiUsage
+
+    class BreaksMidStream(FakeClaude):
+        def stream(self, **kwargs):
+            message = self.create(**kwargs)
+
+            class Cut(FakeStream):
+                current_message_snapshot = message
+
+                @property
+                def text_stream(self):
+                    yield "You spent"
+                    raise anthropic.APIConnectionError(request=httpx.Request("POST", "https://api.anthropic.com"))
+
+            return Cut(message)
+
+    app.dependency_overrides[get_client] = BreaksMidStream
+    evs = events(client.post("/api/v1/analyst/ask/stream", json={"question": "Spending?"}))
+    assert evs[-1][0] == "error"
+    with session_scope() as s:
+        assert s.query(Conversation).count() == 0  # no answer saved...
+        assert sum(u.tokens for u in s.query(AiUsage).all()) == 150  # ...but the tokens were counted
+        assert agent.tokens_used_today(s, "00000000-0000-0000-0000-000000000001") == 150

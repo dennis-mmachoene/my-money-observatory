@@ -252,7 +252,7 @@ export const useBriefing = () => useQuery({ queryKey: ["briefing"], queryFn: () 
 export const useSearch = (q: string) =>
   useQuery({
     queryKey: ["search", q],
-    queryFn: () => get<SearchResult>(`/search${qs({ q })}`),
+    queryFn: () => post<SearchResult>("/search", { q }), // POST keeps names out of URLs and logs
     enabled: q.length >= 2,
   });
 

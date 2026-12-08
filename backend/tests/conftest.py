@@ -46,6 +46,8 @@ def test_settings(monkeypatch):
     monkeypatch.setenv("MMO_ENVIRONMENT", "test")
     # Background learning would relabel rows behind other tests' backs; its own tests switch it on.
     monkeypatch.setenv("MMO_AUTO_LEARN", "false")
+    # Tests run as the dev user, through the test client (which counts as this computer).
+    monkeypatch.setenv("MMO_LOCAL_MODE", "true")
     for name in ("MMO_SUPABASE_JWT_SECRET", "MMO_SUPABASE_URL", "MMO_DATABASE_URL"):
         monkeypatch.delenv(name, raising=False)
     limiter.reset()

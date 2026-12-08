@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.models import (
     Account,
+    AiUsage,
     AnomalyFeedback,
     AuditLog,
     Conversation,
@@ -48,6 +49,7 @@ OWNED_TABLES = [
     ModelRun,
     AnomalyFeedback,
     Goal,
+    AiUsage,
     ConversationMessage,
     Conversation,
     AuditLog,
@@ -91,6 +93,16 @@ def export_json(session: Session, user_id: str) -> bytes:
     return json.dumps(payload, indent=2, ensure_ascii=False, default=str).encode()
 
 
+def _cell(value):
+    """One CSV cell. Text starting with = + - @ (or a tab or return) gets a leading apostrophe, so a
+    crafted payment reference cannot run as a formula when the file is opened in a spreadsheet."""
+    if isinstance(value, list | dict):
+        value = json.dumps(value)
+    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
+
+
 def export_csv_zip(session: Session, user_id: str) -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -100,7 +112,7 @@ def export_csv_zip(session: Session, user_id: str) -> bytes:
                 writer = csv.DictWriter(text, fieldnames=list(rows[0].keys()))
                 writer.writeheader()
                 for r in rows:
-                    writer.writerow({k: json.dumps(v) if isinstance(v, list | dict) else v for k, v in r.items()})
+                    writer.writerow({k: _cell(v) for k, v in r.items()})
             zf.writestr(f"{table}.csv", text.getvalue())
         zf.writestr("README.txt", "My Money Observatory export. One CSV per table. Money values are in cents.\n")
     return buffer.getvalue()

@@ -54,7 +54,10 @@ def prepare(df: pd.DataFrame) -> pd.DataFrame:
     df["label"] = df["category"].map(lambda c: CATEGORIES[c].label if c in CATEGORIES else c)
     df["fixed"] = df["category"].map(lambda c: CATEGORIES[c].fixed if c in CATEGORIES else False)
     df["month"] = df["posting_date"].dt.to_period("M").astype(str)
-    df["merchant"] = df["merchant"].fillna(df["description"])
+    # Screens fall back to the description when no payee was found. The AI never gets it (see
+    # app/ai/privacy.py), so remember which rows were filled in.
+    df["merchant_missing"] = df["merchant"].isna() | (df["merchant"].astype(object) == "")
+    df["merchant"] = df["merchant"].where(~df["merchant_missing"], df["description"])
     if "account_id" not in df:
         df["account_id"] = None
     return df

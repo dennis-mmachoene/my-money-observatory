@@ -259,6 +259,9 @@ def extract_capitec_pdf(data: bytes, max_pages: int = DEFAULT_MAX_PAGES) -> Extr
                     "This PDF has no text layer (it is probably scanned). "
                     "OCR support is planned; please upload the CSV or a text PDF."
                 )
+            # Check page 1 before reading the rest, so a long PDF that is not a statement is refused at once.
+            if "capitec" not in first_text.lower():
+                raise PdfFormatError("This does not look like a Capitec statement. Upload a Capitec account statement.")
             meta = _meta_from_first_page(first_text)
             parsed = _parse_rows(pdf, warnings)
     except PdfFormatError:
