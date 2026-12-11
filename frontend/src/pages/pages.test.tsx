@@ -364,7 +364,7 @@ describe("Ask", () => {
     renderApp(<Ask />, "/ask");
     await user.type(await screen.findByRole("textbox", { name: "Your question" }), "Where did my money go?");
     await user.click(screen.getByRole("button", { name: "Ask" }));
-    expect(await screen.findByText(/Every amount was checked/)).toBeInTheDocument();
+    expect(await screen.findByText(/Every figure was found in your data/)).toBeInTheDocument();
     expect(screen.getByText(/You spent R3 000.00 on groceries/)).toBeInTheDocument();
     expect(screen.getByText("Most of it at Pick n Pay")).toBeInTheDocument(); // the list is a real list
     expect(screen.getByText(/Looked at: spending breakdown/)).toBeInTheDocument();
@@ -392,16 +392,22 @@ describe("Ask", () => {
           goals_saved: ["Spend under R1 000 a month on takeaways"],
           charts: [{ kind: "bar", title: "Income and spending by month", x: ["2026-01", "2026-02"], series: [{ name: "Income", values: [900000, 950000] }, { name: "Spending", values: [400000, 410000] }] }],
         }),
-      "GET /api/v1/analyst/goals": () => ({ goals: [{ id: "g1", text: "Spend under R1 000 a month on takeaways", created_at: "2026-12-07T10:00:00Z" }] }),
+      "GET /api/v1/analyst/goals": () => ({
+        goals: [{ id: "g1", text: "Spend under R1 000 a month on takeaways", confirmed: false, created_at: "2026-12-07T10:00:00Z" }],
+      }),
+      "POST /api/v1/analyst/goals/g1/confirm": () => ({ confirmed: "g1" }),
       "DELETE /api/v1/analyst/goals/g1": () => ({ deleted: "g1" }),
     });
     const user = userEvent.setup();
     renderApp(<Ask />, "/ask?c=c1");
-    expect(await screen.findByText(/Saved as a goal: Spend under R1 000 a month on takeaways/)).toBeInTheDocument();
+    expect(await screen.findByText(/Suggested as a goal: Spend under R1 000 a month on takeaways/)).toBeInTheDocument();
     expect(screen.getByText("Income and spending by month")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Show table" }));
     expect(screen.getByRole("cell", { name: /^R9.500$/ })).toBeInTheDocument();
-    await user.click(await screen.findByRole("button", { name: "Delete goal: Spend under R1 000 a month on takeaways" }));
+    // A suggested goal waits for you: confirm it, or say it is not yours.
+    await user.click(await screen.findByRole("button", { name: "Confirm goal: Spend under R1 000 a month on takeaways" }));
+    await waitFor(() => expect(calls(api)).toContain("POST /api/v1/analyst/goals/g1/confirm"));
+    await user.click(screen.getByRole("button", { name: "Not my goal: Spend under R1 000 a month on takeaways" }));
     await waitFor(() => expect(calls(api)).toContain("DELETE /api/v1/analyst/goals/g1"));
   });
 
@@ -419,8 +425,8 @@ describe("Ask", () => {
   it("warns about amounts that did not come from your data", async () => {
     mockApi({ "GET /api/v1/analyst/conversations/c1": () => detail({ text: "You could save R4 321.00.", unchecked: ["R4 321.00"] }) });
     renderApp(<Ask />, "/ask?c=c1");
-    expect(await screen.findByText(/Not checked: R4 321.00/)).toBeInTheDocument();
-    expect(screen.queryByText(/Every amount was checked/)).not.toBeInTheDocument();
+    expect(await screen.findByText(/Not found in your data: R4 321.00/)).toBeInTheDocument();
+    expect(screen.queryByText(/Every figure was found in your data/)).not.toBeInTheDocument();
   });
 
   it("asks a suggested question in one tap", async () => {

@@ -247,6 +247,14 @@ export function useDeleteGoal() {
   });
 }
 
+export function useConfirmGoal() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => post<{ confirmed: string }>(`/analyst/goals/${encodeURIComponent(id)}/confirm`, {}),
+    onSuccess: () => Promise.all(["goals", "audit"].map((k) => client.invalidateQueries({ queryKey: [k] }))),
+  });
+}
+
 export const useBriefing = () => useQuery({ queryKey: ["briefing"], queryFn: () => get<Briefing>("/analytics/briefing") });
 
 export const useSearch = (q: string) =>

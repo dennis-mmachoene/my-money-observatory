@@ -213,7 +213,24 @@ def ask_stream(
 @router.get("/goals")
 def list_goals(user: CurrentUser = Depends(get_current_user), session: Session = Depends(get_session)) -> dict:
     rows = session.scalars(select(Goal).where(Goal.user_id == user.id).order_by(Goal.created_at)).all()
-    return {"goals": [{"id": g.id, "text": g.text, "created_at": g.created_at.isoformat()} for g in rows]}
+    return {
+        "goals": [
+            {"id": g.id, "text": g.text, "confirmed": g.confirmed, "created_at": g.created_at.isoformat()} for g in rows
+        ]
+    }
+
+
+@router.post("/goals/{goal_id}/confirm")
+def confirm_goal(
+    goal_id: str, user: CurrentUser = Depends(get_current_user), session: Session = Depends(get_session)
+) -> dict:
+    """You agree that a goal the analyst suggested is yours. Only confirmed goals guide its answers."""
+    goal = session.scalar(select(Goal).where(Goal.id == goal_id, Goal.user_id == user.id))
+    if goal is None:
+        raise HTTPException(404, "Goal not found")
+    goal.confirmed = True
+    session.add(AuditLog(user_id=user.id, entity="goal", entity_id=goal_id, action="confirm"))
+    return {"confirmed": goal_id}
 
 
 @router.delete("/goals/{goal_id}")

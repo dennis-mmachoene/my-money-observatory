@@ -10,7 +10,7 @@ dashboard uses, and returns a small JSON result:
   * raw statement descriptions are never included
 
 Every rand amount in a result is remembered, so the answer can be checked
-against them afterwards (see agent.verify_figures).
+against them afterwards (see app/ai/figures.py).
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ from typing import Any
 
 import pandas as pd
 
+from app.ai import figures
 from app.ai.privacy import Aliases
 from app.analytics import behaviour, metrics, timeline
 from app.analytics.balances import account_balances as balance_history
@@ -32,8 +33,6 @@ from app.analytics.frame import SPENDING_GROUPS, income_rows, spending_rows
 from app.etl.money import format_rands
 from app.ml import anomalies, forecast, recurring
 
-# A rand amount as written in text: R1 234.56, R1,234.56, R1234.56, R 500 or R20.
-RAND_RE = re.compile(r"-?R ?(?:\d{1,3}(?:[ \u00a0,]\d{3})+|\d+)(?:\.\d{2})?(?!\d)")
 MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 MAX_ROWS = 25
 MAX_PERIOD_MONTHS = 36
@@ -65,7 +64,8 @@ class Context:
     aliases: Aliases
     dismissed: set[str] = field(default_factory=set)
     accounts: dict[str, str] = field(default_factory=dict)  # account id -> "Capitec account ending 1234"
-    goals: list[str] = field(default_factory=list)  # goals already saved, as the person sees them
+    goals: list[str] = field(default_factory=list)  # confirmed goals, as the person sees them
+    pending_goals: list[str] = field(default_factory=list)  # suggested earlier, not confirmed yet
     figures: set[str] = field(default_factory=set)
     calls: list[str] = field(default_factory=list)
     new_goals: list[str] = field(default_factory=list)  # saved by this answer (stored by the agent)
@@ -497,13 +497,17 @@ def remember_goal(ctx: Context, args: dict) -> dict:
         raise ToolError("Write the goal in a short sentence.")
     text = text[:MAX_GOAL_LENGTH]
     shown = ctx.aliases.restore(text)
-    known = {g.lower() for g in (*ctx.goals, *ctx.new_goals)}
+    known = {g.lower() for g in (*ctx.goals, *ctx.pending_goals, *ctx.new_goals)}
     if shown.lower() in known:
-        return {"saved": False, "note": "This goal is already saved."}
-    if len(ctx.goals) + len(ctx.new_goals) >= MAX_GOALS:
-        raise ToolError(f"There are already {MAX_GOALS} saved goals. Ask them to delete one on the Ask screen.")
+        return {"suggested": False, "note": "This goal is already saved or waiting for them to confirm it."}
+    if len(ctx.goals) + len(ctx.pending_goals) + len(ctx.new_goals) >= MAX_GOALS:
+        raise ToolError(f"There are already {MAX_GOALS} goals. Ask them to delete one on the Ask screen.")
     ctx.new_goals.append(shown)
-    return {"saved": True, "goal": text, "note": "Tell them it is saved and that they can delete it on the Ask screen."}
+    return {
+        "suggested": True,
+        "goal": text,
+        "note": "Tell them the goal is waiting for them to confirm it under Your goals. It is not used until they do.",
+    }
 
 
 def list_goals(ctx: Context, _: dict) -> dict:
@@ -741,5 +745,5 @@ def run_tool(ctx: Context, name: str, args: Any) -> tuple[str, bool]:
     except ToolError as exc:
         return str(exc), True
     text = json.dumps(ctx.aliases.hide(result), ensure_ascii=False, default=str)
-    ctx.figures.update(RAND_RE.findall(text))
+    ctx.figures.update(figures.collect(text))
     return text, False

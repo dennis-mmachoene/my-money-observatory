@@ -281,5 +281,7 @@ class Goal(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     user_id: Mapped[str] = mapped_column(String(36), index=True)
     text: Mapped[str] = mapped_column(String(200))
+    # Goals the analyst suggests wait for the person to confirm them; only confirmed goals guide answers.
+    confirmed: Mapped[bool] = mapped_column(Boolean, default=False)
     conversation_id: Mapped[str | None] = mapped_column(ForeignKey("conversations.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

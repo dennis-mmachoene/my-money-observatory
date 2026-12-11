@@ -2,7 +2,7 @@
  * Ask about your money in plain words, laid out like a chat app: one centred column of messages,
  * a composer fixed at the bottom, past conversations and goals at the side (folded away on phones).
  * Claude answers from your own data through read-only tools, never sees people's names, and every
- * rand amount in an answer is checked against what the tools found.
+ * amount and percentage in an answer is looked up in what the tools found ("found in your data").
  */
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -30,6 +30,7 @@ import {
   useConversation,
   useConversations,
   useDeleteConversation,
+  useConfirmGoal,
   useDeleteGoal,
   useGoals,
 } from "../lib/queries";
@@ -278,7 +279,7 @@ function LiveAnswer({ live }: { live: Live }) {
 }
 
 function Answer({ m }: { m: AnalystMessage }) {
-  const hasAmounts = /R\s?\d/.test(m.text);
+  const hasAmounts = /R\s?\d|\d\s?%|\d\s?rand/i.test(m.text);
   const tools = m.tools_used.map((t) => TOOL_NAMES[t] ?? t);
   return (
     <AnalystTurn>
@@ -293,8 +294,9 @@ function Answer({ m }: { m: AnalystMessage }) {
         <p className="mt-4 flex gap-2 rounded-xl bg-brand-soft p-3 text-sm text-brand-ink">
           <Flag aria-hidden className="mt-0.5 shrink-0" size={18} />
           <span>
-            Saved as {m.goals_saved.length === 1 ? "a goal" : "goals"}: {m.goals_saved.join("; ")}. You can delete{" "}
-            {m.goals_saved.length === 1 ? "it" : "them"} under Your goals.
+            Suggested as {m.goals_saved.length === 1 ? "a goal" : "goals"}: {m.goals_saved.join("; ")}. Confirm{" "}
+            {m.goals_saved.length === 1 ? "it" : "them"} under Your goals, and the analyst will keep{" "}
+            {m.goals_saved.length === 1 ? "it" : "them"} in mind.
           </span>
         </p>
       )}
@@ -303,14 +305,14 @@ function Answer({ m }: { m: AnalystMessage }) {
           <p className="flex w-full gap-2 rounded-xl bg-watch-soft p-3 text-watch">
             <AlertTriangle aria-hidden className="mt-0.5 shrink-0" size={18} />
             <span>
-              Not checked: {m.unchecked.join(", ")}. {m.unchecked.length === 1 ? "This amount" : "These amounts"} did not come from your
-              data. Treat {m.unchecked.length === 1 ? "it" : "them"} with care.
+              Not found in your data: {m.unchecked.join(", ")}. {m.unchecked.length === 1 ? "This figure" : "These figures"} did not
+              come from the app's own calculations. Treat {m.unchecked.length === 1 ? "it" : "them"} with care.
             </span>
           </p>
         ) : (
           hasAmounts && (
             <p className="inline-flex items-center gap-1.5 rounded-full bg-good-soft px-2.5 py-1 font-semibold text-good">
-              <CheckCircle2 aria-hidden size={16} /> Every amount was checked against your data.
+              <CheckCircle2 aria-hidden size={16} /> Every figure was found in your data.
             </p>
           )
         )}
@@ -460,10 +462,11 @@ function History({ current, onOpen }: { current: string | null; onOpen: (id: str
   );
 }
 
-/** Goals the analyst remembers between conversations. Only saved when you state or agree to one. */
+/** Goals the analyst remembers between conversations. It can only suggest one: you confirm it here. */
 function Goals() {
   const goals = useGoals();
   const remove = useDeleteGoal();
+  const keep = useConfirmGoal();
   const list = goals.data?.goals ?? [];
   if (!list.length) return null;
   return (
@@ -471,14 +474,30 @@ function Goals() {
       <h2 id="goals-h" className="flex items-center gap-2 px-1 font-semibold">
         <Flag aria-hidden size={16} /> Your goals
       </h2>
-      <p className="px-1 text-sm text-muted">The analyst keeps these in mind in every conversation.</p>
+      <p className="px-1 text-sm text-muted">The analyst keeps confirmed goals in mind in every conversation.</p>
       <ul className="mt-2 space-y-1">
         {list.map((g) => (
-          <li key={g.id} className="flex items-start gap-1">
-            <span className="flex-1 px-1 py-2.5 text-sm">{g.text}</span>
+          <li key={g.id} className={`flex items-start gap-1 ${g.confirmed ? "" : "rounded-xl bg-brand-soft"}`}>
+            <span className="flex-1 px-2 py-2.5 text-sm">
+              {g.text}
+              {!g.confirmed && (
+                <span className="mt-2 flex flex-wrap items-center gap-2">
+                  <span className="text-brand-ink">Suggested. Is this your goal?</span>
+                  <button
+                    type="button"
+                    aria-label={`Confirm goal: ${g.text}`}
+                    disabled={keep.isPending}
+                    onClick={() => keep.mutate(g.id)}
+                    className="min-h-9 rounded-lg bg-brand px-3 font-semibold text-on-brand"
+                  >
+                    Yes, keep it
+                  </button>
+                </span>
+              )}
+            </span>
             <button
               type="button"
-              aria-label={`Delete goal: ${g.text}`}
+              aria-label={g.confirmed ? `Delete goal: ${g.text}` : `Not my goal: ${g.text}`}
               disabled={remove.isPending}
               onClick={() => remove.mutate(g.id)}
               className="grid size-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-concern-soft hover:text-concern"
@@ -489,6 +508,7 @@ function Goals() {
         ))}
       </ul>
       {remove.error && <ErrorNote error={remove.error} />}
+      {keep.error && <ErrorNote error={keep.error} />}
     </section>
   );
 }

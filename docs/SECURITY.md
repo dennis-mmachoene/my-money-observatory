@@ -159,16 +159,18 @@ Full detail in [ANALYST.md](ANALYST.md).
   orders keep their business names. A payment with no payee name is sent as "A card payment",
   "A bank fee" and so on, never as its description.
 - Tools run for the user in the verified sign-in token, never a user Claude names. They only read,
-  except `remember_goal`, which saves a goal the person stated.
-- Every rand amount in an answer is checked against the tool results. Anything else is shown as
-  "Not checked" next to the answer.
+  except `remember_goal`, which suggests a goal the person must confirm before it is used.
+- Every amount and percentage in an answer is looked up in the tool results, sign included. Anything
+  else is shown as "Not found in your data" next to the answer. Business names sent to Claude are cut
+  to 40 characters, since payment references are written by whoever pays you.
 - Cost and abuse limits: a daily token budget per person (`MMO_AI_DAILY_TOKEN_BUDGET`) and an hourly
   question limit (`MMO_RATE_LIMIT_QUESTIONS_PER_HOUR`). Tokens are saved after every call to Claude,
   in their own transaction, so answers that fail or are abandoned mid-way still count.
 - If the Anthropic API fails, the person sees a plain message; the error class goes to the log, never
   the response. Nothing from a failed question is saved.
 - Answers are labelled as educational analysis, not financial advice.
-- Goals are saved only when the person states or agrees to one, are listed with a delete button, and are
+- Goals are suggested only when the person states or agrees to one, wait for the person to confirm
+  them, are listed with a delete button, and are
   included in export and "delete everything". Charts in answers are computed by the app, not by Claude.
 - Search and the What's new briefing run on the person's data inside the app; nothing from them is sent
   to Claude.
