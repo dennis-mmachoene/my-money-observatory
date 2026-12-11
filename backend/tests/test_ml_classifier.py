@@ -106,3 +106,27 @@ def test_model_rows_are_not_used_for_training():
     with session_scope() as s:
         ts = classifier.training_set(s, USER)
         assert all(t.category_source != "model" for t in ts.rows)
+
+
+def test_the_test_merchants_are_never_seen_in_training():
+    """Audit F13: a row-by-row split put the same merchant on both sides, which overstated accuracy."""
+    from types import SimpleNamespace
+
+    rows, labels = [], []
+    for m in range(40):
+        for _ in range(5):
+            rows.append(SimpleNamespace(merchant=f"Shop {m}", normalized_description=None, description=None))
+            labels.append("groceries" if m % 2 else "restaurants")
+    ts = classifier.TrainingSet(rows=rows, labels=labels, weights=[1.0] * len(rows), from_user=[False] * len(rows))
+    train, test = classifier._split(ts)
+    seen = {classifier.merchant_group(rows[i]) for i in train}
+    assert test.size and not seen & {classifier.merchant_group(rows[i]) for i in test}
+
+
+def test_a_model_whose_confidence_is_not_borne_out_is_rejected():
+    good = {"accuracy": 0.9, "baseline_accuracy": 0.3, "macro_f1": 0.8}
+    assert classifier._accepted({**good, "sure_rows": 50, "right_when_sure": 0.86})[0]
+    ok, why = classifier._accepted({**good, "sure_rows": 50, "right_when_sure": 0.7})
+    assert not ok and "right only 70%" in why
+    # Too few confident predictions to judge: the other checks decide.
+    assert classifier._accepted({**good, "sure_rows": 5, "right_when_sure": 0.4})[0]

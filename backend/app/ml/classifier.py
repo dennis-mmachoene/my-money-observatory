@@ -10,14 +10,20 @@ How it works, in plain words:
 2. Text features: letter groups (3 to 5 characters) from the merchant and the
    cleaned description, so "PNP Fam" and "Pick n Pay Family" share evidence.
    Other features: transaction type, money in or out, and amount size.
-3. A logistic regression model is trained on 80% and tested on the other 20%.
-   It must beat the "always guess the most common category" baseline and reach a
-   minimum quality score, or it is rejected and nothing changes.
+3. A logistic regression model is trained on about 80% and tested on the rest. The
+   split is by merchant: every row for a merchant lands on the same side, so the
+   test asks "can it place a merchant it has never seen?", not "can it remember
+   this merchant's text?". It must beat the "always guess the most common
+   category" baseline and reach a minimum quality score, or it is rejected and
+   nothing changes.
 4. If the user has corrected enough rows, it is also scored on those alone,
    next to how the rules score on the same rows. That is the honest test of
    whether it learned something the rules did not know.
-5. An accepted model only touches rows the rules were unsure about (confidence
-   below 0.8), and only when its own probability is at least 0.85. Each change
+5. Its probabilities are calibrated (Platt scaling, 3-fold), so "85% sure" should
+   mean right about 85% of the time. That is checked on the held-out merchants:
+   when it was at least 85% sure, how often was it right? If clearly less, the
+   model is rejected. An accepted model only touches rows the rules were unsure
+   about (confidence below 0.8), and only when it is at least 85% sure. Each change
    is marked for review so the user can see and undo it. User categories are
    never changed. Fees and own-account moves are never changed, because those
    come from hard facts, not guesses.
@@ -33,6 +39,7 @@ with the latest corrections and avoids storing pickled code.
 
 from __future__ import annotations
 
+import inspect
 import logging
 import math
 from collections import Counter
@@ -41,11 +48,12 @@ from datetime import UTC, datetime
 
 import numpy as np
 import pandas as pd
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.compose import ColumnTransformer
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, f1_score
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 from sqlalchemy import select
@@ -57,7 +65,7 @@ from app.models import AuditLog, ModelRun, Transaction
 
 log = logging.getLogger(__name__)
 
-METHOD = "Machine learning: logistic regression on text and transaction features"
+METHOD = "Machine learning: calibrated logistic regression on text and transaction features"
 TRUSTED_RULE_CONFIDENCE = 0.8
 APPLY_PROBABILITY = 0.85
 USER_WEIGHT = 3.0  # a one-off correction
@@ -65,6 +73,9 @@ RULE_WEIGHT = 2.0  # a rule the user set: their intent, but applied broadly
 WEIGHTS = {"user": USER_WEIGHT, "user_rule": RULE_WEIGHT}
 MIN_MACRO_F1 = 0.6
 MIN_USER_HOLDOUT = 20  # corrected rows needed before we report accuracy on corrections
+MIN_SURE = 20  # held-out predictions at or above APPLY_PROBABILITY needed to judge calibration
+CALIBRATION_SLACK = 0.05  # "85% sure" may be right 80% of the time before the model is rejected
+CALIBRATION_FOLDS = 3
 PROTECTED_CATEGORIES = {"internal_transfer", "bank_fees", "interest"}
 SEED = 42
 MODEL_REASON = "category suggested by the learning model"
@@ -91,6 +102,11 @@ def build_features(rows: list[Transaction]) -> pd.DataFrame:
     )
 
 
+# Regularisation strength C=5. scikit-learn 1.10 (Python 3.12 and up) renames it alpha = 1/C; 1.9 still
+# serves Python 3.11. Use whichever this install has, so neither warns.
+REGULARISATION = {"alpha": 0.2} if "alpha" in inspect.signature(LogisticRegression).parameters else {"C": 5.0}
+
+
 def make_pipeline() -> Pipeline:
     features = ColumnTransformer(
         [
@@ -98,8 +114,16 @@ def make_pipeline() -> Pipeline:
             ("cat", OneHotEncoder(handle_unknown="ignore"), ["tx_type", "direction", "band"]),
         ]
     )
-    model = LogisticRegression(max_iter=2000, C=5.0, class_weight="balanced")
-    return Pipeline([("features", features), ("model", model)])
+    # Balanced class weights help rare categories; the calibration around the model then corrects the
+    # probabilities that weighting distorts.
+    model = LogisticRegression(max_iter=2000, class_weight="balanced", **REGULARISATION)
+    calibrated = CalibratedClassifierCV(model, method="sigmoid", cv=CALIBRATION_FOLDS)
+    return Pipeline([("features", features), ("model", calibrated)])
+
+
+def merchant_group(t: Transaction) -> str:
+    """Rows for the same merchant share a group, so a test never sees a merchant from training."""
+    return " ".join((t.merchant or t.normalized_description or t.description or "").lower().split())
 
 
 @dataclass
@@ -148,34 +172,59 @@ def _rule_prediction(t: Transaction) -> str:
     ).category
 
 
-def evaluate(ts: TrainingSet) -> dict:
-    """Hold out 20%, train on the rest, and compare with the baselines."""
-    idx = np.arange(len(ts.rows))
+def _split(ts: TrainingSet) -> tuple[np.ndarray, np.ndarray]:
+    """About 20% of merchants held out, keeping each category's share roughly the same on both sides."""
     labels = np.array(ts.labels)
-    # Stratify so every category appears in both parts.
-    test_size = max(0.2, (len(set(ts.labels)) + 1) / len(idx))
-    train_idx, test_idx = train_test_split(idx, test_size=test_size, random_state=SEED, stratify=labels)
+    groups = np.array([merchant_group(t) for t in ts.rows])
+    folds = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=SEED)
+    train_idx, test_idx = next(folds.split(np.zeros(len(labels)), labels, groups))
+    # Calibration needs a few rows of each category in training. A category whose merchants all
+    # landed in the test part stays there: the model never saw it, and is scored wrong on it, honestly.
+    counts = Counter(labels[train_idx])
+    keep = np.array([counts[labels[i]] >= CALIBRATION_FOLDS for i in train_idx], dtype=bool)
+    return train_idx[keep], test_idx
+
+
+def _macro_f1(truth: np.ndarray, pred: np.ndarray, shared: list[str]) -> float:
+    if not shared:  # nothing it learned was tested: no evidence of quality
+        return 0.0
+    return round(float(f1_score(truth, pred, labels=shared, average="macro", zero_division=0)), 3)
+
+
+def evaluate(ts: TrainingSet) -> dict:
+    """Hold out about 20% of merchants, train on the rest, and compare with the baselines."""
+    labels = np.array(ts.labels)
+    train_idx, test_idx = _split(ts)
     x = build_features(ts.rows)
     pipe = make_pipeline()
     pipe.fit(x.iloc[train_idx], labels[train_idx], model__sample_weight=np.array(ts.weights)[train_idx])
-    pred = pipe.predict(x.iloc[test_idx])
+    proba = pipe.predict_proba(x.iloc[test_idx])
+    pred = pipe.classes_[proba.argmax(axis=1)]
+    sure = proba.max(axis=1) >= APPLY_PROBABILITY
     truth = labels[test_idx]
     majority = Counter(labels[train_idx]).most_common(1)[0][0]
     result = {
+        "split": "by merchant",
         "holdout_rows": int(len(test_idx)),
         "accuracy": round(float(accuracy_score(truth, pred)), 3),
-        "macro_f1": round(float(f1_score(truth, pred, average="macro", zero_division=0)), 3),
+        # Averaged over the categories that are in both parts: ones it could learn and was tested on. A
+        # category whose every merchant was held out still counts against accuracy, but cannot sink this
+        # score on its own; one absent from the test has nothing to score.
+        "macro_f1": _macro_f1(truth, pred, sorted(set(labels[train_idx]) & set(truth))),
         "baseline_accuracy": round(float(np.mean(truth == majority)), 3),
         "baseline": f"always guess '{majority}'",
+        # Calibration: of the held-out rows it was at least 85% sure about, how many it got right.
+        "sure_rows": int(sure.sum()),
+        "right_when_sure": round(float(np.mean(pred[sure] == truth[sure])), 3) if sure.any() else None,
     }
-    user_test = [i for i in test_idx if ts.from_user[i]]
+    user_test = [i for i, t in enumerate(test_idx) if ts.from_user[t]]
     if len(user_test) >= MIN_USER_HOLDOUT:
-        user_pred = pipe.predict(x.iloc[user_test])
-        rule_pred = [_rule_prediction(ts.rows[i]) for i in user_test]
-        user_truth = labels[user_test]
+        rows = test_idx[user_test]
+        rule_pred = [_rule_prediction(ts.rows[i]) for i in rows]
+        user_truth = labels[rows]
         result["on_your_corrections"] = {
-            "rows": len(user_test),
-            "model_accuracy": round(float(np.mean(user_pred == user_truth)), 3),
+            "rows": len(rows),
+            "model_accuracy": round(float(np.mean(pred[user_test] == user_truth)), 3),
             "rules_accuracy": round(float(np.mean(np.array(rule_pred) == user_truth)), 3),
         }
     return result
@@ -189,6 +238,12 @@ def _accepted(metrics: dict) -> tuple[bool, str]:
     yours = metrics.get("on_your_corrections")
     if yours and yours["model_accuracy"] < yours["rules_accuracy"]:
         return False, "On the rows you corrected, it did worse than the rules."
+    right = metrics.get("right_when_sure")
+    if metrics.get("sure_rows", 0) >= MIN_SURE and right is not None and right < APPLY_PROBABILITY - CALIBRATION_SLACK:
+        return False, (
+            f"When it was at least {APPLY_PROBABILITY:.0%} sure, it was right only {right:.0%} of the time "
+            "on merchants it had not seen, so its confidence cannot be trusted yet."
+        )
     return True, "It beat the baseline and met the quality bar."
 
 
@@ -311,9 +366,14 @@ def _apply(session: Session, user_id: str, ts: TrainingSet, dry_run: bool) -> li
 
 def _explain(ok: bool, why: str, m: dict, changed: int, dry_run: bool) -> str:
     score = (
-        f"On transactions it had not seen, it picked the right category {round(m['accuracy'] * 100)}% of the time, "
+        f"On merchants it had not seen, it picked the right category {round(m['accuracy'] * 100)}% of the time, "
         f"against {round(m['baseline_accuracy'] * 100)}% for the simple baseline."
     )
+    if m.get("right_when_sure") is not None and m.get("sure_rows", 0) >= MIN_SURE:
+        score += (
+            f" When it was at least {APPLY_PROBABILITY:.0%} sure, it was right "
+            f"{round(m['right_when_sure'] * 100)}% of the time."
+        )
     yours = m.get("on_your_corrections")
     if yours:
         score += (

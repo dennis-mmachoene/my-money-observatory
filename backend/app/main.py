@@ -9,9 +9,10 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.formparsers import MultiPartParser
 
 from app.api.routes import account, analyst, analytics, imports, ml, rules, search, transactions
-from app.api.security import SecurityMiddleware, rate_limit
+from app.api.security import BodyLimitMiddleware, SecurityMiddleware, rate_limit
 from app.config import get_settings
 from app.db import DatabaseConfigError, get_engine
 from app.migrate import MigrationError, pending
@@ -69,8 +70,13 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
     max_age=600,
 )
+app.add_middleware(BodyLimitMiddleware, upload_bytes=settings.max_upload_mb * 1024 * 1024)
 # Added last so it wraps everything, including CORS responses and errors.
 app.add_middleware(SecurityMiddleware, production=settings.is_production)
+
+# Keep uploaded statements in memory up to the size limit: Starlette otherwise writes any file over
+# 1 MB to a temporary file on disk, and statements must never touch the disk (audit F10).
+MultiPartParser.spool_max_size = settings.max_upload_mb * 1024 * 1024 + BodyLimitMiddleware.FORM_ROOM
 
 
 @app.exception_handler(RequestValidationError)

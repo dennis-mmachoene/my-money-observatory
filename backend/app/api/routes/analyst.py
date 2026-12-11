@@ -118,18 +118,26 @@ def delete_conversation(
 def ask(
     body: Question,
     user: CurrentUser = Depends(get_current_user),
-    session: Session = Depends(get_session),
     settings: Settings = Depends(get_settings),
     client: agent.Client = Depends(get_client),
 ) -> dict:
+    # No request-wide database session: the analyst opens short ones itself, so no connection is held
+    # while it waits on Claude (audit F7).
     if body.conversation_id:
-        conv = _conversation(session, user.id, body.conversation_id)
-    else:
-        conv = Conversation(user_id=user.id, title="")
-        session.add(conv)
-        session.flush()
+        with session_scope() as s:
+            _conversation(s, user.id, body.conversation_id)
+
+    def reply(event: dict) -> dict:
+        conv = event["conversation"]
+        return {
+            "conversation_id": conv.id,
+            "title": conv.title,
+            "message": _message(event["message"]),
+            "disclaimer": DISCLAIMER,
+        }
+
     try:
-        turn = agent.ask(session, user.id, conv, body.question, client, settings)
+        return agent.ask(user.id, body.conversation_id, body.question, client, settings, on_done=reply)
     except agent.BudgetExceeded as exc:
         raise HTTPException(429, str(exc)) from exc
     except agent.AnalystError as exc:
@@ -139,12 +147,6 @@ def ask(
             log.warning("analyst call failed: %s", exc.__class__.__name__)
             raise HTTPException(502, "Claude could not be reached just now. Try again in a minute.") from exc
         raise
-    return {
-        "conversation_id": conv.id,
-        "title": conv.title,
-        "message": _message(turn.message),
-        "disclaimer": DISCLAIMER,
-    }
 
 
 def _is_anthropic_error(exc: Exception) -> bool:
@@ -159,7 +161,6 @@ def _sse(event: str, data: dict) -> str:
 def ask_stream(
     body: Question,
     user: CurrentUser = Depends(get_current_user),
-    session: Session = Depends(get_session),
     settings: Settings = Depends(get_settings),
     client: agent.Client = Depends(get_client),
 ) -> StreamingResponse:
@@ -168,36 +169,30 @@ def ask_stream(
     Events: "status" (what is being looked at), "text" (part of the answer), "done" (the saved,
     checked answer, which replaces the streamed text), "error" (plain message; nothing was saved).
     """
-    if body.conversation_id:
-        _conversation(session, user.id, body.conversation_id)
     try:
-        agent.precheck(session, user.id, settings)
+        with session_scope() as s:
+            if body.conversation_id:
+                _conversation(s, user.id, body.conversation_id)
+            agent.precheck(s, user.id, settings)
     except agent.BudgetExceeded as exc:
         raise HTTPException(429, str(exc)) from exc
     except agent.AnalystError as exc:
         raise HTTPException(400, str(exc)) from exc
 
     def events() -> Iterator[str]:
-        # The request's own database session is closed by the time this runs, so it opens its own.
+        # The analyst opens short database sessions itself, never one held while Claude answers.
         try:
-            with session_scope() as s:
-                if body.conversation_id:
-                    conv = _conversation(s, user.id, body.conversation_id)
+            for ev in agent.run(user.id, body.conversation_id, body.question, client, settings, stream=True):
+                if ev["type"] == "done":
+                    conv = ev["conversation"]
+                    yield _sse(
+                        "done", {"conversation_id": conv.id, "title": conv.title, "message": _message(ev["message"])}
+                    )
                 else:
-                    conv = Conversation(user_id=user.id, title="")
-                    s.add(conv)
-                    s.flush()
-                for ev in agent.run(s, user.id, conv, body.question, client, settings, stream=True):
-                    if ev["type"] == "done":
-                        yield _sse(
-                            "done",
-                            {"conversation_id": conv.id, "title": conv.title, "message": _message(ev["message"])},
-                        )
-                    else:
-                        yield _sse(ev["type"], {"text": ev["text"]})
+                    yield _sse(ev["type"], {"text": ev["text"]})
         except agent.AnalystError as exc:
             yield _sse("error", {"detail": str(exc)})
-        except Exception as exc:  # nothing from a failed answer is saved (the session rolled back)
+        except Exception as exc:  # nothing from a failed answer is saved (only its token use)
             if _is_anthropic_error(exc):
                 log.warning("analyst stream failed: %s", exc.__class__.__name__)
                 yield _sse("error", {"detail": "Claude could not be reached just now. Try again in a minute."})

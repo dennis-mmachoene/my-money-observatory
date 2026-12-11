@@ -39,16 +39,21 @@ own guesses. A category with fewer than 5 examples is left out.
 **Features.** Letter groups of 3 to 5 characters from the merchant and cleaned description (so
 "PNP Fam" and "Pick n Pay Family" share evidence), plus transaction type, money in or out, and amount size.
 
-**Model.** Logistic regression with balanced class weights.
+**Model.** Logistic regression with balanced class weights, wrapped in probability calibration
+(Platt scaling, 3-fold), so that "85% sure" should mean right about 85% of the time.
 
-**Testing.** 20% of examples are held back. The result reports accuracy and macro F1 (a score that
-treats rare and common categories equally), next to the baseline. Once you have corrected about
+**Testing.** About 20% of **merchants** are held back: every row for a held-back merchant stays out
+of training, so the test asks whether it can place a merchant it has never seen, not whether it
+remembers one. The result reports accuracy and macro F1 (a score that treats rare and common
+categories equally, over the categories present on both sides), next to the baseline. It also
+checks the calibration: of the held-back rows it was at least 85% sure about, how many it got right. Once you have corrected about
 100 transactions, it also reports accuracy on your corrections alone, next to how the rules do on
 the same rows. That is the honest measure: most labels come from the rules, so the general score
 partly measures how well the model copies them. The explanation says so.
 
-**When it is used.** Only if it beats the baseline, has macro F1 of at least 0.6, and (when
-measurable) does at least as well as the rules on your corrections. Then it changes only rows the
+**When it is used.** Only if it beats the baseline, has macro F1 of at least 0.6, (when measurable)
+does at least as well as the rules on your corrections, and (once it was at least 85% sure about 20
+or more held-back rows) was right at least 80% of those times. Then it changes only rows the
 rules were unsure about (confidence below 0.8), only when its probability is at least 0.85, and
 never fees, interest or moves between your own accounts. Each change is marked `category_source =
 model`, flagged for review, and audited. `dry_run=true` shows the changes without saving.

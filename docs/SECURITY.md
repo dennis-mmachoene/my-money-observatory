@@ -55,8 +55,14 @@ It also hides the interactive API docs.
 ## Uploads
 
 - Only `.csv` and `.pdf`. The content is checked too: PDF magic bytes, and the Capitec CSV header.
-- Size cap (`MMO_MAX_UPLOAD_MB`, default 15) and PDF page cap (`MMO_MAX_PDF_PAGES`, default 300).
-- Processed in memory and never written to disk. Only a SHA-256 of the file is kept, to recognise re-uploads.
+- Size cap (`MMO_MAX_UPLOAD_MB`, default 15) and PDF page cap (`MMO_MAX_PDF_PAGES`, default 300). An
+  upload bigger than the cap, or without a stated size, is refused before any of it is read. Other
+  requests are capped at 256 KB. In production, set the same cap on the reverse proxy as well.
+- Processed in memory and never written to disk: the form reader keeps files up to the cap in memory
+  (by default it would write anything over 1 MB to a temporary file). Only a SHA-256 of the file is
+  kept, to recognise re-uploads.
+- A PDF without "Capitec" on its first page is refused before the other pages are read. Reading runs in
+  a worker thread, so a large statement does not hold up anyone else.
 - File names are reduced to the name itself: no folders, control or reserved characters, at most 200 characters.
 
 ## HTTP hardening
@@ -146,6 +152,19 @@ Every push and pull request: gitleaks secret scan, a check that no statement or 
 committed, `pip-audit` on dependencies, Dependabot for library and action updates, and the full test
 suite on a throwaway Postgres for every Python version (including migrations and the lockdown).
 
+**Locked Python packages.** `backend/requirements.in` and `requirements-dev.in` list what the app
+needs; `requirements.txt` and `requirements-dev.txt` pin every package, for every platform and Python
+version, with SHA-256 hashes, so each install gets exactly the tested files. To update, from `backend/`:
+
+```bash
+pip install uv
+uv pip compile requirements.in --universal --python-version 3.11 --generate-hashes -o requirements.txt --upgrade
+uv pip compile requirements-dev.in --universal --python-version 3.11 --generate-hashes -o requirements-dev.txt --upgrade
+```
+
+Then run the tests and commit all four files. Dependabot may not refresh hashed lock files; the weekly
+`pip-audit` check still flags any pinned package with a known vulnerability.
+
 ## The analyst (Phase 6)
 
 Full detail in [ANALYST.md](ANALYST.md).
@@ -166,6 +185,8 @@ Full detail in [ANALYST.md](ANALYST.md).
 - Cost and abuse limits: a daily token budget per person (`MMO_AI_DAILY_TOKEN_BUDGET`) and an hourly
   question limit (`MMO_RATE_LIMIT_QUESTIONS_PER_HOUR`). Tokens are saved after every call to Claude,
   in their own transaction, so answers that fail or are abandoned mid-way still count.
+- No database connection is held while Claude is answering: the data is read in one short session and
+  the answer saved in another, so many people asking at once cannot use up the connection pool.
 - If the Anthropic API fails, the person sees a plain message; the error class goes to the log, never
   the response. Nothing from a failed question is saved.
 - Answers are labelled as educational analysis, not financial advice.

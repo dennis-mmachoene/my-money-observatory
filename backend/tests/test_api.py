@@ -120,3 +120,24 @@ def test_upload_runs_in_a_worker_thread():
     from app.api.routes.imports import upload_statement
 
     assert not inspect.iscoroutinefunction(upload_statement)
+
+
+def test_too_big_bodies_are_refused_before_they_are_read(client, monkeypatch):
+    """Audit F10: the size check used to run only after the whole body had arrived (and touched disk)."""
+    import io
+
+    from starlette.formparsers import MultiPartParser
+
+    from app.api.security import BodyLimitMiddleware
+
+    limit = 15 * 1024 * 1024
+    # Statements up to the limit stay in memory: Starlette would otherwise spool anything over 1 MB to disk.
+    assert MultiPartParser.spool_max_size >= limit
+    big = io.BytesIO(b"0" * (limit + BodyLimitMiddleware.FORM_ROOM + 1))
+    r = client.post("/api/v1/imports", files={"file": ("statement.csv", big, "text/csv")})
+    assert r.status_code == 413 and "15 MB" in r.json()["detail"]
+    # Ordinary JSON requests have a much smaller cap.
+    r = client.post(
+        "/api/v1/search", content=b'{"q": "' + b"a" * 300_000 + b'"}', headers={"content-type": "application/json"}
+    )
+    assert r.status_code == 413
