@@ -21,7 +21,8 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time
 from typing import Any, Protocol
@@ -34,6 +35,7 @@ from app.ai.privacy import Aliases, without_descriptions
 from app.ai.tools import TOOLS, Context, run_tool
 from app.analytics.frame import load_frame
 from app.config import Settings
+from app.db import session_scope
 from app.models import Account, AiUsage, AnomalyFeedback, Conversation, ConversationMessage, Goal, Transaction
 
 log = logging.getLogger(__name__)
@@ -123,12 +125,15 @@ def tokens_used_today(session: Session, user_id: str) -> int:
     return int(used or 0)
 
 
-def record_usage(session: Session, user_id: str, model: str, usage: Any) -> int:
-    """Save one call's tokens in its own transaction, so they count even if the answer later fails."""
+Sessions = Callable[[], AbstractContextManager[Session]]
+
+
+def record_usage(sessions: Sessions, user_id: str, model: str, usage: Any) -> int:
+    """Save one call's tokens in its own short transaction, so they count even if the answer later fails."""
     tokens = _tokens(usage)
     if tokens > 0:
-        with Session(session.get_bind()) as own, own.begin():
-            own.add(AiUsage(user_id=user_id, model=model[:60], tokens=tokens))
+        with sessions() as s:
+            s.add(AiUsage(user_id=user_id, model=model[:60], tokens=tokens))
     return tokens
 
 
@@ -261,25 +266,39 @@ def _context(session: Session, user_id: str) -> Context:
 
 
 def run(
-    session: Session,
     user_id: str,
-    conversation: Conversation,
+    conversation_id: str | None,
     question: str,
     client: Client,
     settings: Settings,
     today: date | None = None,
     stream: bool = False,
+    sessions: Sessions = session_scope,
 ) -> Iterator[dict]:
     """One question, as a series of events:
     {"type": "text", "text": ...}       part of the answer (stream=True only), names already restored
     {"type": "status", "text": ...}     the tools now running; any text shown so far was a preamble
-    {"type": "done", "message": msg}    the saved answer, checked, with the final text
+    {"type": "done", "message": msg, "conversation": conv}   the saved answer, checked, with the final text
+
+    No database connection is held while waiting on Claude (audit F7): the data is read in one short
+    session, Claude and the tools run with none open, and the answer is saved in a second short session.
+    The done event is sent from inside that second session, so the caller can read the saved rows.
     """
     question = question.strip()
-    precheck(session, user_id, settings)
-    ctx = _context(session, user_id)
+    with sessions() as s:
+        precheck(s, user_id, settings)
+        ctx = _context(s, user_id)
+        messages: list[dict] = []
+        recent: set[str] = set()
+        if conversation_id:
+            conv = s.scalar(
+                select(Conversation).where(Conversation.id == conversation_id, Conversation.user_id == user_id)
+            )
+            if conv is None:
+                raise AnalystError("That conversation was not found.")
+            messages = _history(s, conv, ctx.aliases)
+            recent = _recent_figures(s, conv)
     aliases, df = ctx.aliases, ctx.df
-    messages = _history(session, conversation, aliases)
     messages.append({"role": "user", "content": aliases.hide(question)})
     prompt = system_prompt(df["posting_date"].min().date(), df["posting_date"].max().date(), today or date.today())
     if ctx.goals:
@@ -292,21 +311,21 @@ def run(
         if stream:
             restorer = Restorer(aliases)
             resp = None
-            with client.messages.stream(**request, messages=messages) as s:
+            with client.messages.stream(**request, messages=messages) as st:
                 try:
-                    for chunk in s.text_stream:
+                    for chunk in st.text_stream:
                         if out := restorer.feed(chunk):
                             yield {"type": "text", "text": out}
-                    resp = s.get_final_message()
+                    resp = st.get_final_message()
                 finally:
                     # Runs on success, on errors and when the browser goes away mid-answer.
-                    usage = getattr(resp, "usage", None) if resp is not None else _snapshot_usage(s)
-                    tokens += record_usage(session, user_id, settings.anthropic_model, usage)
+                    usage = getattr(resp, "usage", None) if resp is not None else _snapshot_usage(st)
+                    tokens += record_usage(sessions, user_id, settings.anthropic_model, usage)
             if out := restorer.flush():
                 yield {"type": "text", "text": out}
         else:
             resp = client.messages.create(**request, messages=messages)
-            tokens += record_usage(session, user_id, settings.anthropic_model, getattr(resp, "usage", None))
+            tokens += record_usage(sessions, user_id, settings.anthropic_model, getattr(resp, "usage", None))
         if resp.stop_reason != "tool_use":
             final = resp
             break
@@ -336,48 +355,67 @@ def run(
             answer = "I can't help with that one. Ask me about your spending, income or habits."
 
     # Amounts typed in the question are not data, so they do not count as found.
-    known = ctx.figures | _recent_figures(session, conversation)
-    unchecked = verify_figures(answer, known)
+    unchecked = verify_figures(answer, ctx.figures | recent)
     if unchecked:
-        log.warning("analyst conversation=%s unchecked_figures=%d", conversation.id, len(unchecked))
+        log.warning("analyst unchecked_figures=%d", len(unchecked))
 
-    if not conversation.title:
-        conversation.title = question[:TITLE_LENGTH] + ("..." if len(question) > TITLE_LENGTH else "")
-    conversation.updated_at = datetime.now(UTC)
-    session.add(ConversationMessage(conversation_id=conversation.id, user_id=user_id, role="user", text=question))
-    for goal in ctx.new_goals:
-        session.add(Goal(user_id=user_id, text=goal, confirmed=False, conversation_id=conversation.id))
-    msg = ConversationMessage(
-        conversation_id=conversation.id,
-        user_id=user_id,
-        role="assistant",
-        text=aliases.restore(answer),
-        figures=sorted(ctx.figures),
-        unchecked=unchecked,
-        tools_used=sorted(set(ctx.calls)),
-        charts=ctx.charts,
-        goals_saved=ctx.new_goals,
-        model=settings.anthropic_model,
-        tokens=tokens,
-    )
-    session.add(msg)
-    session.flush()
-    yield {"type": "done", "message": msg, "rounds": rounds}
+    with sessions() as s:
+        if conversation_id:
+            conv = s.scalar(
+                select(Conversation).where(Conversation.id == conversation_id, Conversation.user_id == user_id)
+            )
+            if conv is None:  # deleted while Claude was answering
+                raise AnalystError("That conversation was deleted while the answer was being written.")
+        else:
+            conv = Conversation(user_id=user_id, title="")
+            s.add(conv)
+            s.flush()
+        if not conv.title:
+            conv.title = question[:TITLE_LENGTH] + ("..." if len(question) > TITLE_LENGTH else "")
+        conv.updated_at = datetime.now(UTC)
+        s.add(ConversationMessage(conversation_id=conv.id, user_id=user_id, role="user", text=question))
+        for goal in ctx.new_goals:
+            s.add(Goal(user_id=user_id, text=goal, confirmed=False, conversation_id=conv.id))
+        msg = ConversationMessage(
+            conversation_id=conv.id,
+            user_id=user_id,
+            role="assistant",
+            text=aliases.restore(answer),
+            figures=sorted(ctx.figures),
+            unchecked=unchecked,
+            tools_used=sorted(set(ctx.calls)),
+            charts=ctx.charts,
+            goals_saved=ctx.new_goals,
+            model=settings.anthropic_model,
+            tokens=tokens,
+        )
+        s.add(msg)
+        s.flush()
+        yield {"type": "done", "message": msg, "conversation": conv, "rounds": rounds}
 
 
 def ask(
-    session: Session,
     user_id: str,
-    conversation: Conversation,
+    conversation_id: str | None,
     question: str,
     client: Client,
     settings: Settings,
     today: date | None = None,
-) -> Turn:
-    """The same turn without streaming."""
-    for event in run(session, user_id, conversation, question, client, settings, today):
+    sessions: Sessions = session_scope,
+    on_done: Callable[[dict], Any] | None = None,
+) -> Any:
+    """The same turn without streaming. on_done(event) runs while the saved rows can still be read.
+
+    The loop always runs to the end: the answer is committed only when run() finishes after "done".
+    """
+    result: Any = None
+    finished = False
+    for event in run(user_id, conversation_id, question, client, settings, today, sessions=sessions):
         if event["type"] == "done":
-            return Turn(event["message"], event["rounds"])
+            result = on_done(event) if on_done else Turn(event["message"], event["rounds"])
+            finished = True
+    if finished:
+        return result
     raise AssertionError("the turn ended without an answer")  # pragma: no cover
 
 

@@ -336,3 +336,20 @@ def test_tokens_count_even_when_an_answer_breaks_off(client):
         assert s.query(Conversation).count() == 0  # no answer saved...
         assert sum(u.tokens for u in s.query(AiUsage).all()) == 150  # ...but the tokens were counted
         assert agent.tokens_used_today(s, "00000000-0000-0000-0000-000000000001") == 150
+
+
+def test_no_database_connection_is_held_while_claude_answers(client):
+    """Audit F7: a slow answer used to keep a pool connection busy; about 15 at once stalled every screen."""
+    from app.db import get_engine
+
+    seen: list[int] = []
+
+    class Watching(FakeClaude):
+        def create(self, **kwargs):
+            seen.append(get_engine().pool.checkedout())
+            return super().create(**kwargs)
+
+    app.dependency_overrides[get_client] = Watching
+    assert client.post("/api/v1/analyst/ask", json={"question": "Spending?"}).status_code == 200
+    events(client.post("/api/v1/analyst/ask/stream", json={"question": "Spending?"}))
+    assert seen and all(n == 0 for n in seen), seen

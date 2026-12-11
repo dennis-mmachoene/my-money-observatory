@@ -12,6 +12,7 @@ store (for example Redis) instead; see docs/SECURITY.md.
 
 from __future__ import annotations
 
+import json
 import logging
 import threading
 import time
@@ -92,6 +93,52 @@ class SecurityMiddleware:
             user = scope.get("state", {}).get("user_id", "-")
             ms = round((time.perf_counter() - started) * 1000)
             log.info("%s %s %s %dms user=%s id=%s", scope.get("method"), path, status_code, ms, user, request_id)
+
+
+class BodyLimitMiddleware:
+    """Refuses a request body that is too big before any of it is read (audit F10).
+
+    Uploads may be up to the upload limit plus room for the form around the file; everything else is
+    JSON and small. The check uses Content-Length, which the server holds the client to. An upload
+    without a length is refused too, so a body of unknown size is never read. Put the same cap on the
+    reverse proxy in production.
+    """
+
+    JSON_LIMIT = 256 * 1024
+    FORM_ROOM = 64 * 1024
+
+    def __init__(self, app: ASGIApp, upload_bytes: int, upload_path: str = "/api/v1/imports") -> None:
+        self.app = app
+        self.upload_bytes = upload_bytes
+        self.upload_path = upload_path
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["method"] in ("GET", "HEAD", "OPTIONS", "DELETE"):
+            await self.app(scope, receive, send)
+            return
+        upload = scope["path"].rstrip("/") == self.upload_path
+        limit = self.upload_bytes + self.FORM_ROOM if upload else self.JSON_LIMIT
+        length = dict(scope["headers"]).get(b"content-length")
+        problem = None
+        if length is None:
+            if upload:
+                problem = (411, "Send the file with its size (Content-Length).")
+        elif not length.isdigit() or int(length) > limit:
+            mb = self.upload_bytes // (1024 * 1024)
+            problem = (413, f"The file is too big. The limit is {mb} MB." if upload else "The request is too big.")
+        if problem is None:
+            await self.app(scope, receive, send)
+            return
+        code, detail = problem
+        body = json.dumps({"detail": detail}).encode()
+        await send(
+            {
+                "type": "http.response.start",
+                "status": code,
+                "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())],
+            }
+        )
+        await send({"type": "http.response.body", "body": body})
 
 
 class RateLimiter:
