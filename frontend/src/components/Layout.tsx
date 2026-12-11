@@ -25,13 +25,17 @@ const NAV = [
   { to: "/transactions", label: "Transactions", icon: ReceiptText },
 ] as const;
 
-function Brand({ folded = false }: { folded?: boolean }) {
+function Brand({ folded = false, compact = false }: { folded?: boolean; compact?: boolean }) {
   return (
-    <NavLink to="/" aria-label={folded ? "My Money Observatory, home" : undefined} className="flex items-center gap-2 font-display text-lg font-bold">
+    <NavLink
+      to="/"
+      aria-label={folded ? "My Money Observatory, home" : undefined}
+      className="flex min-w-0 items-center gap-2 font-display text-lg font-bold"
+    >
       <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-forest text-brand">
         <Telescope aria-hidden size={20} />
       </span>
-      <span className={folded ? "sr-only" : ""}>
+      <span className={folded ? "sr-only" : compact ? "sr-only sm:not-sr-only sm:truncate" : ""}>
         <span className="sm:hidden">Observatory</span>
         <span className="hidden sm:inline">My Money Observatory</span>
       </span>
@@ -107,8 +111,9 @@ export function Layout({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Phones and tablets: top bar. */}
         <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-line bg-page/95 px-4 py-2.5 backdrop-blur lg:hidden">
-          <Brand />
-          <div className="flex items-center gap-1">
+          {/* Narrow phones show icons only, so nothing is pushed off the screen; names stay for screen readers. */}
+          <Brand compact />
+          <div className="flex shrink-0 items-center gap-1">
             <NavLink
               to="/search"
               aria-label="Search"
@@ -121,15 +126,18 @@ export function Layout({ children }: { children: ReactNode }) {
             <NavLink
               to="/ask"
               className={({ isActive }) =>
-                `inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 font-semibold ${isActive ? "bg-brand-soft text-brand-ink" : "hover:bg-brand-soft"}`
+                `inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-3 font-semibold ${isActive ? "bg-brand-soft text-brand-ink" : "hover:bg-brand-soft"}`
               }
             >
               <MessageCircleQuestion aria-hidden size={18} />
-              Ask
+              <span className="sr-only sm:not-sr-only">Ask</span>
             </NavLink>
-            <NavLink to="/upload" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-brand px-3 font-semibold text-on-brand">
+            <NavLink
+              to="/upload"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl bg-brand px-3 font-semibold text-on-brand"
+            >
               <Upload aria-hidden size={18} />
-              <span>Add</span>
+              <span className="sr-only sm:not-sr-only">Add</span>
               <span className="sr-only">statements</span>
             </NavLink>
             <NavLink to="/account" aria-label="Your data" className="grid size-11 place-items-center rounded-xl hover:bg-brand-soft">

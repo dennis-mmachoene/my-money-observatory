@@ -43,13 +43,14 @@ export default function Landing() {
   );
 }
 
-function Logo({ light = false }: { light?: boolean }) {
+function Logo({ light = false, compact = false }: { light?: boolean; compact?: boolean }) {
   return (
-    <span className="flex items-center gap-2 whitespace-nowrap font-display text-base font-bold sm:text-lg">
+    <span className="flex min-w-0 items-center gap-2 whitespace-nowrap font-display text-base font-bold sm:text-lg">
       <span className={`grid size-9 place-items-center rounded-xl ${light ? "bg-brand text-on-brand" : "bg-forest text-brand"}`}>
         <Telescope aria-hidden size={20} />
       </span>
-      My Money Observatory
+      {/* Below 380 px only the icon shows in the header, so "Get started" never falls off the screen. */}
+      <span className={compact ? "hidden min-[380px]:inline" : ""}>My Money Observatory</span>
     </span>
   );
 }
@@ -58,8 +59,8 @@ function Header({ start }: { start: string }) {
   return (
     <header className="sticky top-0 z-30 border-b border-white/10 bg-forest text-on-forest">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <Link to="/" aria-label="My Money Observatory, home">
-          <Logo light />
+        <Link to="/" aria-label="My Money Observatory, home" className="min-w-0">
+          <Logo light compact />
         </Link>
         <nav aria-label="Page sections" className="hidden items-center gap-6 text-sm font-semibold text-on-forest-muted md:flex">
           <a href="#features" className="hover:text-on-forest">
@@ -72,7 +73,7 @@ function Header({ start }: { start: string }) {
             Privacy
           </a>
         </nav>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <Link to={start} className="hidden min-h-11 items-center rounded-xl px-3 font-semibold hover:bg-white/10 sm:inline-flex">
             Sign in
           </Link>
