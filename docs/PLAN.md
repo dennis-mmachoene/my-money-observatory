@@ -12,8 +12,9 @@ on its own branch, opened as a pull request with `gh pr create`, and merged with
 | 3 | `phase-3-ml` | Machine learning service: classifier, anomalies, clusters, recurring, forecasts | Done |
 | 4 | `phase-4-security` | Supabase sign-in checks, migration runner, rate limits, audit trail, export and account deletion | Done |
 | 5 | `phase-5-frontend` | React observatory: dashboard, six observatories, transaction explorer | Done |
-| 6 | `phase-6-analyst` | Claude conversational analyst with tool calling and conversation memory | Planned |
-| 7 | `phase-7-production` | Deployment (no Docker), monitoring, backups, release checklist | Planned |
+| 6 | `phase-6-analyst` | Claude conversational analyst with tool calling (19 tools), goals, charts, briefing and search | Done |
+| 6.5 | `fix/*` | Fixes from the external audit (privacy, month coverage, figure check, phone layout, scaling) | In progress |
+| 7 | `phase-7-production` | Deployment (no Docker), monitoring, backups, sign-up limits, POPIA notice, release checklist | Planned |
 
 ## Phase 1: ETL pipeline (done)
 

@@ -27,9 +27,18 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.WARNING)
 
+    # PowerShell passes "*.csv" through unexpanded, so expand patterns here as well.
+    files: list[Path] = []
+    for f in args.files:
+        matches = sorted(f.parent.glob(f.name)) if any(c in f.name for c in "*?[") else [f]
+        files.extend(matches)
+    if not files:
+        print("No statement files matched.")
+        return 1
+
     # Oldest statements first gives the most natural history, but order does not change the result.
     failed = 0
-    for path in sorted(args.files):
+    for path in sorted(files):
         try:
             s = import_statement(args.user, path.name, path.read_bytes())
         except StatementImportError as exc:

@@ -1,7 +1,15 @@
 # Database setup
 
-The app runs on **Supabase Postgres only**. There is no SQLite: your laptop and a deployed server both
-talk to your Supabase database. Tests use a separate throwaway Postgres and never touch Supabase.
+The app runs on **Supabase Postgres only**. There is no SQLite. Tests use a separate throwaway Postgres
+and never touch Supabase.
+
+**Use two Supabase projects once the app is deployed:** one for development on your laptop and one for
+the live app. Then test data, local mode and your laptop's `.env` never touch real people's data, and the
+live database password never sits on your laptop. Until the app is deployed, one project is fine.
+
+**Plain Postgres for development** (no Supabase) works too. Supabase provides `auth.uid()`, which the
+first migration uses, so on plain Postgres run `python -m scripts.migrate --local-postgres`: it adds a
+stand-in that returns nothing, then migrates. It refuses to run against a Supabase database.
 
 ## Supabase (one time)
 

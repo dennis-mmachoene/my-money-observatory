@@ -96,8 +96,8 @@ function HomeBody({ o }: { o: Overview }) {
         </section>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+      <div className="grid gap-5 lg:grid-cols-3 [&>*]:min-w-0">
+        <div className="min-w-0 lg:col-span-2">
           <ChartCard
             question="Cashflow: did more come in than went out?"
             answer={
@@ -129,7 +129,7 @@ function HomeBody({ o }: { o: Overview }) {
       <WhatsNew />
       <RecentTransactions />
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
         <HealthCard o={o} />
         <WorthALook />
       </div>

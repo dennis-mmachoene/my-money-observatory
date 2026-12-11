@@ -93,7 +93,10 @@ spending kinds are shown as small multiples, each with its own scale, so small c
 
 Keyboard reachable everywhere with a visible focus ring; a "Skip to content" link; tabs that follow the
 arrow-key pattern; a dialog that traps Escape and returns focus; 44px touch targets; respects reduced
-motion. An automated axe scan of every screen in both themes reports no violations.
+motion. An automated axe scan of every screen runs in the test suite (`src/a11y.test.tsx`), so CI runs it on
+every change. It cannot see colour, so colour contrast was checked separately: every text colour in both
+themes meets WCAG AA (4.5:1). Every screen was also measured at 360 px and 390 px wide: nothing scrolls
+sideways. On narrow phones the top bar shows icons only, with names kept for screen readers.
 
 ## How it talks to the API
 

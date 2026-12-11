@@ -127,3 +127,10 @@ def test_bad_file_names_are_refused(tmp_path: Path):
 def test_sqlite_is_refused():
     with pytest.raises(migrate.MigrationError, match="PostgreSQL"):
         migrate.migrate(create_engine("sqlite://"))
+
+
+def test_local_postgres_option_refuses_a_database_that_already_has_auth(schema_engine):
+    """Audit F20: the plain-Postgres stand-in must never be created inside a real Supabase project."""
+    engine, _ = schema_engine  # its auth schema has no stand-in marker, like a real Supabase project
+    with pytest.raises(migrate.MigrationError, match="already has an auth schema"):
+        migrate._stub_supabase_auth(engine)
