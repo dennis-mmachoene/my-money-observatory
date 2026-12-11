@@ -60,8 +60,8 @@ rounds of tool calls the app stops and asks for a narrower question.
 | `biggest_payments` | The largest single payments out or in for a period |
 | `weekday_pattern` | Average spending per day of the week, and by time of day when times are known |
 | `balances` | The balance on the newest statement, and at each month end |
-| `remember_goal` | Saves a goal you stated or agreed to (see Goals) |
-| `list_goals` | Your saved goals |
+| `remember_goal` | Suggests a goal you stated or agreed to; you confirm it (see Goals) |
+| `list_goals` | Your confirmed goals |
 | `add_chart` | Draws a chart under the answer (see Charts) |
 
 The tools reuse the same analytics and models as the dashboard, so the Ask screen and the charts never
@@ -85,9 +85,11 @@ before the stream starts, with the usual status codes. `POST /api/v1/analyst/ask
 ## Goals
 
 When you state a goal ("I want to keep takeaways under R700 a month") or agree to one the analyst
-suggests, it saves it. The answer says so, the goal is listed under **Your goals** on the Ask screen,
-and the analyst keeps it in mind in later conversations. Delete any goal there. At most 20. Goals that
-mention a person are stored with the real name; Claude still only sees the alias.
+suggests, it **suggests** saving it. The answer says so, and the goal appears under **Your goals** on
+the Ask screen with a **Yes, keep it** button. Only confirmed goals are given to the analyst in later
+conversations, so a payment reference written by someone else cannot plant a goal. Delete any goal
+there. At most 20. Goals that mention a person are stored with the real name; Claude still only sees
+the alias.
 
 ## Charts
 
@@ -133,16 +135,21 @@ commercial terms for how API data is retained.
 ## Checking the figures
 
 Claude is told never to calculate. Every amount a tool returns is a ready-formatted string such as
-"R1 234.56", and the app remembers all of them. After the answer is written, the app finds every rand
-amount in it and checks it against:
+"R1 234.56" and every share as a percentage, and the app remembers them. After the answer is written,
+the app finds every amount and percentage in it and looks it up in:
 
-- what the tools returned in this answer,
-- what they returned for the last few answers in the same conversation, and
-- any amount you wrote in your question.
+- what the tools returned in this answer, and
+- what they returned for the last few answers in the same conversation.
 
-A whole-rand rounding of a known figure ("about R1 235") passes. Anything else is listed under the answer
-as **Not checked**, with a warning to treat it with care. When every amount passes, the answer says so.
-Percentages are not checked.
+Amounts are recognised however they are written: R1 234.56, R1 234,56, -R400, R5k, R1.2 million or
+9 999 rand. A rounding of a known figure passes when the figure rounds to what was written ("about
+R1 235", "R5k"). A minus sign must match: "-R400" passes only if a tool gave -R400. Amounts you typed in
+the question do not count, because they are not data.
+
+What this proves is limited, and the screen says so honestly: **Every figure was found in your data**
+means each figure appears in the app's own results. It does not prove the figure was used for the right
+thing. Anything else is listed under the answer as **Not found in your data**, with a warning. Claude is
+told not to add figures up or work out percentages itself, so a total it invents is flagged.
 
 ## What is stored
 

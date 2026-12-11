@@ -33,6 +33,7 @@ PERSON_TYPES = {"instant_payment", "payshap_out", "payshap_in", "eft_out", "inco
 PERSON_CATEGORIES = {"money_from_people", "payments_to_people", "family_support"}
 EMPLOYER_CATEGORIES = {"salary", "bursary_stipend"}
 OWN_ACCOUNT_TYPES = {"own_account_transfer", "savings_transfer"}
+MAX_PAYEE = 40  # characters of a business name sent to Claude
 # Person-type payments in these categories come from institutions, not people.
 NOT_PEOPLE = {"government_grant", "interest", "refund", "cash_deposit", "betting_winnings"}
 # What to call a payment that has no payee name, so the raw description is never sent.
@@ -142,7 +143,8 @@ class Aliases:
         """The name to send for a merchant: an alias for people, the business name otherwise."""
         if not merchant:
             return "Unknown"
-        return self.to_alias.get(merchant_key(merchant, None)) or DIGITS.sub("#", merchant)
+        # Payment references are written by whoever pays you; a long one could carry instructions.
+        return self.to_alias.get(merchant_key(merchant, None)) or DIGITS.sub("#", merchant)[:MAX_PAYEE]
 
     def hide(self, value):
         """Replace every known person's name in a value (str, list or dict) and mask long numbers."""

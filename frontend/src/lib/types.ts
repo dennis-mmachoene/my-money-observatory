@@ -443,7 +443,7 @@ export interface AnalystMessage {
   tools_used: string[];
   /** Charts drawn under the answer. Values are in cents and computed by the app, not by Claude. */
   charts: AnswerChart[];
-  /** Goals this answer saved. */
+  /** Goals this answer suggested; they wait for you to confirm them. */
   goals_saved: string[];
   created_at: string;
 }
@@ -458,6 +458,8 @@ export interface AnswerChart {
 export interface Goal {
   id: string;
   text: string;
+  /** False while the analyst's suggestion waits for you. Only confirmed goals guide answers. */
+  confirmed: boolean;
   created_at: string;
 }
 

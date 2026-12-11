@@ -4,9 +4,10 @@ import json
 
 import pytest
 
-from app.ai.agent import to_cents, verify_figures
+from app.ai import figures
+from app.ai.agent import verify_figures
 from app.ai.privacy import Aliases
-from app.ai.tools import HANDLERS, RAND_RE, TOOLS, Context, money, run_tool
+from app.ai.tools import HANDLERS, TOOLS, Context, money, run_tool
 from tests.analytics_helpers import frame, month_of_life
 
 PEOPLE = ("Zandi Mokoena",)
@@ -116,8 +117,25 @@ def test_money_converts_only_money_keys():
 
 def test_rand_amounts_are_found_in_text():
     text = "You spent R1 234.56, then R1,234.56, then R500 and R 20.00; -R3 000.00 left."
-    assert RAND_RE.findall(text) == ["R1 234.56", "R1,234.56", "R500", "R 20.00", "-R3 000.00"]
-    assert to_cents("R1,234.56") == 123456 and to_cents("R500") == 50000
+    found = [(a.text, a.cents) for a in figures.amounts(text)]
+    assert found == [
+        ("R1 234.56", 123456),
+        ("R1,234.56", 123456),
+        ("R500", 50000),
+        ("R 20.00", 2000),
+        ("-R3 000.00", -300000),
+    ]
+
+
+def test_amounts_written_other_ways_are_read():
+    """Audit F5: these used to be missed or raised false alarms."""
+    got = {a.text: (a.cents, a.tolerance) for a in figures.amounts("R5k, R1.2 million, R1 234,56 and 9 999 rand")}
+    assert got == {
+        "R5k": (500000, 50000),
+        "R1.2 million": (120000000, 5000000),
+        "R1 234,56": (123456, 0),
+        "9 999 rand": (999900, 50),
+    }
 
 
 def test_verify_figures():
@@ -125,6 +143,24 @@ def test_verify_figures():
     assert verify_figures("You spent R1 234.56 and R1234.56 and R500.", known) == []
     assert verify_figures("About R1 235 a month.", known) == []  # whole-rand rounding of a known figure
     assert verify_figures("Maybe R9 999.00 or R1 240.", known) == ["R9 999.00", "R1 240"]
+
+
+def test_the_check_keeps_the_sign_and_covers_percentages():
+    """Audit F5: a sign flip and an invented share used to pass."""
+    known = {"-R400.00", "R1 500.00", "29.1%"}
+    assert verify_figures("You paid R400 and got R1 500.", known) == []  # prose without signs is fine
+    assert verify_figures("Your balance went up by R400, to -R1 500.", known) == ["-R1 500"]
+    assert verify_figures("That is 29% of spending, or 41.5% with cash.", known) == ["41.5%"]
+    assert verify_figures("About R1.5k a month, but not R7 thousand.", known) == ["R7 thousand"]
+    assert verify_figures("You earned 9 999 rand.", known) == ["9 999 rand"]
+
+
+def test_tool_results_give_their_percentages():
+    assert figures.collect('{"total": "R10.00", "share_pct": 29.1, "note": "about 12% more"}') >= {
+        "R10.00",
+        "29.1%",
+        "12%",
+    }
 
 
 def test_biggest_payments_and_balance(ctx):
@@ -153,8 +189,8 @@ def test_end_of_day_balance_follows_the_chain_not_the_row_order():
 
 def test_goals_are_saved_once_and_capped():
     c = _ctx()
-    assert json.loads(run_tool(c, "remember_goal", {"goal": "Save R2 000 a month"})[0])["saved"] is True
-    assert json.loads(run_tool(c, "remember_goal", {"goal": "save r2 000 a month"})[0])["saved"] is False
+    assert json.loads(run_tool(c, "remember_goal", {"goal": "Save R2 000 a month"})[0])["suggested"] is True
+    assert json.loads(run_tool(c, "remember_goal", {"goal": "save r2 000 a month"})[0])["suggested"] is False
     assert c.new_goals == ["Save R2 000 a month"]
     text, is_error = run_tool(c, "remember_goal", {"goal": "hi"})
     assert is_error

@@ -8,6 +8,7 @@ import pytest
 from anthropic.types import Message, TextBlock, ToolUseBlock, Usage
 from fastapi.testclient import TestClient
 
+from app.ai import agent
 from app.api.routes.analyst import get_client
 from app.config import get_settings
 from app.db import session_scope
@@ -295,6 +296,14 @@ def test_goals_and_charts_are_saved_with_the_answer(client):
     assert msg["charts"][0]["title"] == "Income and spending by month" and msg["charts"][0]["kind"] == "bar"
     goals = client.get("/api/v1/analyst/goals").json()["goals"]
     assert [g["text"] for g in goals] == [f"Keep sending {PERSON} R500 a month"]
+    # Audit F18: a suggested goal waits for you, and is not given to the analyst until confirmed.
+    assert goals[0]["confirmed"] is False
+    with session_scope() as s:
+        assert agent._context(s, "00000000-0000-0000-0000-000000000001").goals == []
+    assert client.post(f"/api/v1/analyst/goals/{goals[0]['id']}/confirm").status_code == 200
+    assert client.get("/api/v1/analyst/goals").json()["goals"][0]["confirmed"] is True
+    with session_scope() as s:
+        assert agent._context(s, "00000000-0000-0000-0000-000000000001").goals == [goals[0]["text"]]
     tables = client.get("/api/v1/account/export").json()["tables"]
     assert len(tables["goals"]) == 1
     assert client.delete(f"/api/v1/analyst/goals/{goals[0]['id']}").status_code == 200
@@ -304,7 +313,6 @@ def test_goals_and_charts_are_saved_with_the_answer(client):
 
 def test_tokens_count_even_when_an_answer_breaks_off(client):
     """Audit F6: leaving mid-answer, or an error after Claude replied, must still use up allowance."""
-    from app.ai import agent
     from app.models import AiUsage
 
     class BreaksMidStream(FakeClaude):
